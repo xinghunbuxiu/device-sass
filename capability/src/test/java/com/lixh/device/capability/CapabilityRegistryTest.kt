@@ -41,6 +41,38 @@ class CapabilityRegistryTest {
         assertEquals("provider_inspection_failed", descriptor.reasonCode)
     }
 
+    @Test
+    fun reasonCodeExceptionBecomesSafeErrorState() {
+        val provider = object : CapabilityProvider {
+            override val capabilityId = CapabilityId("accessibility")
+            override val providerId = "android.accessibility"
+            override fun inspect() = CapabilityState.AVAILABLE
+            override fun reasonCode(state: CapabilityState): String? {
+                throw IllegalStateException("sensitive reason detail")
+            }
+        }
+
+        val descriptor = CapabilityRegistry(listOf(provider)).snapshot().capabilities.single()
+
+        assertEquals(CapabilityState.ERROR, descriptor.state)
+        assertEquals("provider_reason_code_failed", descriptor.reasonCode)
+    }
+
+    @Test
+    fun blankReasonCodeBecomesSafeErrorState() {
+        val provider = object : CapabilityProvider {
+            override val capabilityId = CapabilityId("accessibility")
+            override val providerId = "android.accessibility"
+            override fun inspect() = CapabilityState.AVAILABLE
+            override fun reasonCode(state: CapabilityState) = " "
+        }
+
+        val descriptor = CapabilityRegistry(listOf(provider)).snapshot().capabilities.single()
+
+        assertEquals(CapabilityState.ERROR, descriptor.state)
+        assertEquals("provider_reason_code_invalid", descriptor.reasonCode)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun duplicateProviderIdsAreRejected() {
         CapabilityRegistry(
