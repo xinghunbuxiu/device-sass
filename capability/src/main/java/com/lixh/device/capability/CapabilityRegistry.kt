@@ -18,25 +18,43 @@ class CapabilityRegistry(providers: List<CapabilityProvider>) {
 
     fun snapshot(): CapabilitySnapshot = CapabilitySnapshot(
         capabilities = providers.map { provider ->
-            val state = try {
+            val inspectedState = try {
                 provider.inspect()
             } catch (_: Exception) {
-                CapabilityState.ERROR
+                null
             }
 
-            val reason = if (state == CapabilityState.ERROR) {
-                "provider_inspection_failed"
+            if (inspectedState == null) {
+                descriptor(provider, CapabilityState.ERROR, "provider_inspection_failed")
             } else {
-                provider.reasonCode(state)
-            }
+                val reason = try {
+                    provider.reasonCode(inspectedState)
+                } catch (_: Exception) {
+                    return@map descriptor(
+                        provider,
+                        CapabilityState.ERROR,
+                        "provider_reason_code_failed"
+                    )
+                }
 
-            CapabilityDescriptor(
-                id = provider.capabilityId,
-                state = state,
-                providerId = provider.providerId,
-                providerVersion = provider.providerVersion,
-                reasonCode = reason
-            )
+                if (reason != null && reason.isBlank()) {
+                    descriptor(provider, CapabilityState.ERROR, "provider_reason_code_invalid")
+                } else {
+                    descriptor(provider, inspectedState, reason)
+                }
+            }
         }
+    )
+
+    private fun descriptor(
+        provider: CapabilityProvider,
+        state: CapabilityState,
+        reasonCode: String?
+    ) = CapabilityDescriptor(
+        id = provider.capabilityId,
+        state = state,
+        providerId = provider.providerId,
+        providerVersion = provider.providerVersion,
+        reasonCode = reasonCode
     )
 }
