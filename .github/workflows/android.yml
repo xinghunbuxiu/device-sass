@@ -47,4 +47,4 @@ jobs:
           gradle-version: "9.9.3"
 
       - name: Build and test
-        run: gradle :app:assembleDebug :device-core:testDebugUnitTest :capability:testDebugUnitTest :accessibility:testDebugUnitTest
+        run: gradle :app:assembleDebug :device-core:testDebugUnitTest :capability:testDebugUnitTest :accessibility:testDebugUnitTest :shizuku:testDebugUnitTest
