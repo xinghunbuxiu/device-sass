@@ -9,7 +9,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val snapshot = DeviceInfoProvider.read(this)
+        val snapshot = DeviceInfoProvider.read()
         val status = """
             Lixh Device
             ${snapshot.manufacturer} ${snapshot.model}
