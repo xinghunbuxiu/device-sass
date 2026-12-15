@@ -28,4 +28,46 @@ class CapabilitySnapshotTest {
 
         CapabilitySnapshot(listOf(descriptor, descriptor.copy(state = CapabilityState.AVAILABLE)))
     }
+
+    @Test
+    fun doesNotReflectChangesToSourceList() {
+        val descriptor = CapabilityDescriptor(
+            id = CapabilityId("accessibility"),
+            state = CapabilityState.AVAILABLE,
+            providerId = "android.accessibility"
+        )
+        val source = mutableListOf(descriptor)
+
+        val snapshot = CapabilitySnapshot(source)
+        source.clear()
+
+        assertEquals(listOf(descriptor), snapshot.capabilities)
+    }
+
+    @Test(expected = UnsupportedOperationException::class)
+    fun doesNotAllowMutationThroughExposedList() {
+        val descriptor = CapabilityDescriptor(
+            id = CapabilityId("accessibility"),
+            state = CapabilityState.AVAILABLE,
+            providerId = "android.accessibility"
+        )
+        val snapshot = CapabilitySnapshot(listOf(descriptor))
+
+        (snapshot.capabilities as MutableList).clear()
+    }
+
+    @Test
+    fun snapshotsWithSameCapabilitiesHaveValueEquality() {
+        val descriptor = CapabilityDescriptor(
+            id = CapabilityId("accessibility"),
+            state = CapabilityState.AVAILABLE,
+            providerId = "android.accessibility"
+        )
+
+        val first = CapabilitySnapshot(listOf(descriptor))
+        val second = CapabilitySnapshot(listOf(descriptor))
+
+        assertEquals(first, second)
+        assertEquals(first.hashCode(), second.hashCode())
+    }
 }
