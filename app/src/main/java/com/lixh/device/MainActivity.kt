@@ -6,6 +6,7 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.lixh.device.accessibility.AccessibilityCapabilityProvider
+import com.lixh.device.capability.CapabilityId
 import com.lixh.device.capability.CapabilityRegistry
 import com.lixh.device.capability.CapabilityState
 import com.lixh.device.core.DeviceInfoProvider
@@ -30,7 +31,7 @@ class MainActivity : Activity() {
             setPadding(24, 32, 24, 24)
             addView(
                 TextView(this@MainActivity).apply {
-                    text = getString(R.string.app_name)
+                    text = "Lixh Device"
                     textSize = 24f
                 }
             )
@@ -71,7 +72,7 @@ class MainActivity : Activity() {
 
         val capability = CapabilityRegistry(
             listOf(AccessibilityCapabilityProvider(this))
-        ).snapshot().find(com.lixh.device.capability.CapabilityId("accessibility"))
+        ).snapshot().find(CapabilityId("accessibility"))
 
         accessibilityStatus.text = when (capability?.state) {
             CapabilityState.AVAILABLE -> "Accessibility  ·  Enabled"
