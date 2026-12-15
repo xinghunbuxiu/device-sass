@@ -17,5 +17,6 @@ android {
 
 dependencies {
     implementation(project(":device-core"))
+    implementation(project(":capability"))
     implementation(project(":accessibility"))
 }
