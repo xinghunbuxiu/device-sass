@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_label">Lixh Device</string>
+    <string name="accessibility_service_description">Optional accessibility connection for Lixh Device. No screen content is read and no actions are performed in this initial version.</string>
+</resources>
