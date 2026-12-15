@@ -7,6 +7,7 @@ internal interface ShizukuAccess {
     fun isBinderAlive(): Boolean
     fun isApiSupported(): Boolean
     fun hasPermission(): Boolean
+    fun requestPermission(requestCode: Int)
 }
 
 internal object PlatformShizukuAccess : ShizukuAccess {
@@ -16,4 +17,8 @@ internal object PlatformShizukuAccess : ShizukuAccess {
 
     override fun hasPermission(): Boolean =
         Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+
+    override fun requestPermission(requestCode: Int) {
+        Shizuku.requestPermission(requestCode)
+    }
 }
