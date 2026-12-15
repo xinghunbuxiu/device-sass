@@ -2,7 +2,6 @@ package com.lixh.device
 
 import android.app.Activity
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -15,9 +14,9 @@ import com.lixh.device.capability.CapabilityRegistry
 import com.lixh.device.capability.CapabilityState
 import com.lixh.device.core.DeviceInfoProvider
 import com.lixh.device.shizuku.ShizukuCapabilityProvider
+import com.lixh.device.shizuku.ShizukuEventMonitor
 import com.lixh.device.shizuku.ShizukuPermissionController
 import com.lixh.device.shizuku.ShizukuPermissionRequestResult
-import rikka.shizuku.Shizuku
 
 class MainActivity : Activity() {
     private lateinit var deviceStatus: TextView
@@ -26,27 +25,7 @@ class MainActivity : Activity() {
     private lateinit var shizukuFeedback: TextView
 
     private val shizukuPermissionController = ShizukuPermissionController()
-
-    private val shizukuPermissionResultListener =
-        Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
-            if (requestCode == SHIZUKU_PERMISSION_REQUEST_CODE) {
-                shizukuFeedback.text = if (grantResult == PackageManager.PERMISSION_GRANTED) {
-                    "Shizuku access granted."
-                } else {
-                    "Shizuku access was not granted."
-                }
-                refreshStatus()
-            }
-        }
-
-    private val shizukuBinderReceivedListener =
-        Shizuku.OnBinderReceivedListener { refreshStatus() }
-
-    private val shizukuBinderDeadListener =
-        Shizuku.OnBinderDeadListener {
-            shizukuFeedback.text = "Shizuku service disconnected."
-            refreshStatus()
-        }
+    private val shizukuEventMonitor = ShizukuEventMonitor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -96,19 +75,32 @@ class MainActivity : Activity() {
         }
 
         setContentView(content)
-        Shizuku.addRequestPermissionResultListener(shizukuPermissionResultListener)
+        shizukuEventMonitor.registerPermissionResultListener { requestCode, granted ->
+            if (requestCode == SHIZUKU_PERMISSION_REQUEST_CODE) {
+                shizukuFeedback.text = if (granted) {
+                    "Shizuku access granted."
+                } else {
+                    "Shizuku access was not granted."
+                }
+                refreshStatus()
+            }
+        }
         refreshStatus()
     }
 
     override fun onStart() {
         super.onStart()
-        Shizuku.addBinderReceivedListenerSticky(shizukuBinderReceivedListener)
-        Shizuku.addBinderDeadListener(shizukuBinderDeadListener)
+        shizukuEventMonitor.registerBinderListeners(
+            onReceived = { refreshStatus() },
+            onDead = {
+                shizukuFeedback.text = "Shizuku service disconnected."
+                refreshStatus()
+            }
+        )
     }
 
     override fun onStop() {
-        Shizuku.removeBinderReceivedListener(shizukuBinderReceivedListener)
-        Shizuku.removeBinderDeadListener(shizukuBinderDeadListener)
+        shizukuEventMonitor.unregisterBinderListeners()
         super.onStop()
     }
 
@@ -118,7 +110,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        Shizuku.removeRequestPermissionResultListener(shizukuPermissionResultListener)
+        shizukuEventMonitor.unregisterPermissionResultListener()
         super.onDestroy()
     }
 
