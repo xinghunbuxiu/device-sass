@@ -62,6 +62,18 @@ The app reports whether its own Accessibility service is enabled. To enable it:
 
 Opening system settings is always an explicit user action. The app does not request this access automatically. The initial service configuration listens only for window-state-change events; it does not retrieve window content or perform gestures. This is a capability-status integration, not an automation feature.
 
+## Shizuku capability
+
+The `shizuku` module is an optional adapter using Shizuku API 13.1.5. It reports three conditions without starting Shizuku or requesting permission:
+
+- Binder unavailable: user action is required to install/start Shizuku or Sui.
+- Server API older than v11: the capability is unavailable.
+- Binder available and this app authorized: the capability is ready.
+
+The current integration is detection only. It does not execute shell commands, bind a privileged UserService, or request Shizuku permission. Shizuku started with ADB has fewer privileges than a root-backed service; every future privileged operation must validate the exact required permission and parameters immediately before execution.
+
+Official developer guide: https://github.com/RikkaApps/Shizuku-API
+
 ## First acceptance milestone
 
 Install and launch the app, read basic device metadata, report Accessibility and Shizuku availability without requesting either permission automatically, and expose a structured capability snapshot. UI automation is added only after the permission and result-verification boundaries are tested.
