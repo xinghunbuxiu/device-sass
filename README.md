@@ -39,6 +39,18 @@ Modules are introduced only when they have a concrete responsibility and testabl
 - Add tests with each behavior; do not claim validation that has not been run.
 - Keep commits small and reviewable.
 
+## Capability contract
+
+The `capability` module is platform-neutral at its public boundary:
+
+- A `CapabilityProvider` performs a read-only local inspection.
+- Inspection must not open permission dialogs, start services, or execute privileged work.
+- A `CapabilityDescriptor` reports a stable ID, state, provider identity, optional provider version, and a non-sensitive reason code.
+- A `CapabilityRegistry` produces a deterministic snapshot and isolates provider inspection exceptions as `ERROR`.
+- Duplicate capability IDs are rejected; one provider owns one capability ID in a snapshot.
+
+`AVAILABLE` means the provider reports its prerequisite state as ready. It is not a blanket authorization to execute arbitrary operations. Every privileged operation must still re-check its own permission and parameters at execution time.
+
 ## First acceptance milestone
 
 Install and launch the app, read basic device metadata, report Accessibility and Shizuku availability without requesting either permission automatically, and expose a structured capability snapshot. UI automation is added only after the permission and result-verification boundaries are tested.
