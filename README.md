@@ -51,6 +51,17 @@ The `capability` module is platform-neutral at its public boundary:
 
 `AVAILABLE` means the provider reports its prerequisite state as ready. It is not a blanket authorization to execute arbitrary operations. Every privileged operation must still re-check its own permission and parameters at execution time.
 
+## Accessibility setup
+
+The app reports whether its own Accessibility service is enabled. To enable it:
+
+1. Launch Lixh Device.
+2. Select **Open Accessibility Settings**.
+3. Find and enable the Lixh Device service in Android system settings.
+4. Return to the app; the status is refreshed when the activity resumes.
+
+Opening system settings is always an explicit user action. The app does not request this access automatically. The initial service configuration listens only for window-state-change events; it does not retrieve window content or perform gestures. This is a capability-status integration, not an automation feature.
+
 ## First acceptance milestone
 
 Install and launch the app, read basic device metadata, report Accessibility and Shizuku availability without requesting either permission automatically, and expose a structured capability snapshot. UI automation is added only after the permission and result-verification boundaries are tested.
