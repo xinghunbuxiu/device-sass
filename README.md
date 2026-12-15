@@ -62,15 +62,19 @@ The app reports whether its own Accessibility service is enabled. To enable it:
 
 Opening system settings is always an explicit user action. The app does not request this access automatically. The initial service configuration listens only for window-state-change events; it does not retrieve window content or perform gestures. This is a capability-status integration, not an automation feature.
 
-## Shizuku capability
+## Shizuku capability and authorization
 
-The `shizuku` module is an optional adapter using Shizuku API 13.1.5. It reports three conditions without starting Shizuku or requesting permission:
+The `shizuku` module is an optional adapter using Shizuku API 13.1.5. Capability inspection is read-only and reports:
 
 - Binder unavailable: user action is required to install/start Shizuku or Sui.
 - Server API older than v11: the capability is unavailable.
 - Binder available and this app authorized: the capability is ready.
 
-The current integration is detection only. It does not execute shell commands, bind a privileged UserService, or request Shizuku permission. Shizuku started with ADB has fewer privileges than a root-backed service; every future privileged operation must validate the exact required permission and parameters immediately before execution.
+The app's **Grant Shizuku Access** button is the only entry point that requests Shizuku authorization. The request controller first verifies Binder availability, API compatibility, and current authorization. The result listener is registered for the Activity lifetime; Binder received/dead listeners are registered while the Activity is started and removed when it stops. Returning from the Shizuku authorization UI refreshes the displayed capability state.
+
+A denial does not trigger an automatic retry. The user may explicitly press the button again if appropriate. The app does not start Shizuku/Sui on the user's behalf.
+
+The current integration does not execute shell commands or bind a privileged UserService. Shizuku started with ADB has fewer privileges than a root-backed service; every future privileged operation must validate the exact required permission and parameters immediately before execution.
 
 Official developer guide: https://github.com/RikkaApps/Shizuku-API
 
