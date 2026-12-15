@@ -13,10 +13,12 @@ import com.lixh.device.capability.CapabilityId
 import com.lixh.device.capability.CapabilityRegistry
 import com.lixh.device.capability.CapabilityState
 import com.lixh.device.core.DeviceInfoProvider
+import com.lixh.device.shizuku.ShizukuCapabilityProvider
 
 class MainActivity : Activity() {
     private lateinit var deviceStatus: TextView
     private lateinit var accessibilityStatus: TextView
+    private lateinit var shizukuStatus: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -25,6 +27,9 @@ class MainActivity : Activity() {
             textSize = 16f
         }
         accessibilityStatus = TextView(this).apply {
+            textSize = 16f
+        }
+        shizukuStatus = TextView(this).apply {
             textSize = 16f
         }
 
@@ -54,6 +59,7 @@ class MainActivity : Activity() {
                 }
             )
             addView(accessibilityStatus)
+            addView(shizukuStatus)
             addView(
                 accessibilitySettingsButton,
                 LinearLayout.LayoutParams(
@@ -82,7 +88,7 @@ class MainActivity : Activity() {
             append(device.manufacturer)
             append(' ')
             append(device.model)
-            append('\n')
+            append('\\n')
             append("Android ")
             append(device.androidRelease)
             append(" (API ")
@@ -90,17 +96,23 @@ class MainActivity : Activity() {
             append(')')
         }
 
-        val capability = CapabilityRegistry(
-            listOf(AccessibilityCapabilityProvider(this))
-        ).snapshot().find(CapabilityId("accessibility"))
+        val snapshot = CapabilityRegistry(
+            listOf(
+                AccessibilityCapabilityProvider(this),
+                ShizukuCapabilityProvider()
+            )
+        ).snapshot()
 
-        accessibilityStatus.text = when (capability?.state) {
-            CapabilityState.AVAILABLE -> "Accessibility  ·  Enabled"
-            CapabilityState.REQUIRES_USER_ACTION -> "Accessibility  ·  Not enabled"
-            CapabilityState.UNAVAILABLE -> "Accessibility  ·  Unavailable"
-            CapabilityState.ERROR -> "Accessibility  ·  Status unavailable"
-            null -> "Accessibility  ·  Unknown"
-        }
+        accessibilityStatus.text = "Accessibility  ·  ${snapshot.find(CapabilityId("accessibility"))?.state.displayLabel()}"
+        shizukuStatus.text = "Shizuku  ·  ${snapshot.find(CapabilityId("shizuku"))?.state.displayLabel()}"
+    }
+
+    private fun CapabilityState?.displayLabel(): String = when (this) {
+        CapabilityState.AVAILABLE -> "Ready"
+        CapabilityState.REQUIRES_USER_ACTION -> "Action required"
+        CapabilityState.UNAVAILABLE -> "Unavailable"
+        CapabilityState.ERROR -> "Status unavailable"
+        null -> "Unknown"
     }
 
     private fun dp(value: Int): Int =
