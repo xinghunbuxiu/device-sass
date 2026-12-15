@@ -53,6 +53,7 @@ class ShizukuCapabilityProviderTest {
                 permissionChecked = true
                 return true
             }
+            override fun requestPermission(requestCode: Int) = Unit
         }
 
         assertEquals(
@@ -72,6 +73,7 @@ class ShizukuCapabilityProviderTest {
             override fun isBinderAlive() = binderAlive
             override fun isApiSupported() = supported
             override fun hasPermission() = permission
+            override fun requestPermission(requestCode: Int) = Unit
         }
     )
 }
