@@ -32,7 +32,11 @@ jobs:
             exit 1
           fi
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          set +e
           yes | "$SDKMANAGER" --licenses
+          SDK_STATUS=${PIPESTATUS[1]}
+          set -e
+          exit "$SDK_STATUS"
 
       - name: Install Android platform
         run: sdkmanager --install "platforms;android-37" "build-tools;37.0.0"
