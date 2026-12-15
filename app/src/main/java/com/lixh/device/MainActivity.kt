@@ -23,15 +23,9 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        deviceStatus = TextView(this).apply {
-            textSize = 16f
-        }
-        accessibilityStatus = TextView(this).apply {
-            textSize = 16f
-        }
-        shizukuStatus = TextView(this).apply {
-            textSize = 16f
-        }
+        deviceStatus = TextView(this).apply { textSize = 16f }
+        accessibilityStatus = TextView(this).apply { textSize = 16f }
+        shizukuStatus = TextView(this).apply { textSize = 16f }
 
         val accessibilitySettingsButton = Button(this).apply {
             text = "Open Accessibility Settings"
@@ -45,19 +39,15 @@ class MainActivity : Activity() {
             gravity = Gravity.TOP
             val horizontalPadding = dp(24)
             setPadding(horizontalPadding, dp(32), horizontalPadding, dp(24))
-            addView(
-                TextView(this@MainActivity).apply {
-                    text = "Lixh Device"
-                    textSize = 24f
-                }
-            )
+            addView(TextView(this@MainActivity).apply {
+                text = "Lixh Device"
+                textSize = 24f
+            })
             addView(deviceStatus)
-            addView(
-                TextView(this@MainActivity).apply {
-                    text = "Capabilities"
-                    textSize = 20f
-                }
-            )
+            addView(TextView(this@MainActivity).apply {
+                text = "Capabilities"
+                textSize = 20f
+            })
             addView(accessibilityStatus)
             addView(shizukuStatus)
             addView(
@@ -65,9 +55,7 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    topMargin = dp(8)
-                }
+                ).apply { topMargin = dp(8) }
             )
         }
 
@@ -77,9 +65,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::deviceStatus.isInitialized) {
-            refreshStatus()
-        }
+        if (::deviceStatus.isInitialized) refreshStatus()
     }
 
     private fun refreshStatus() {
@@ -88,7 +74,7 @@ class MainActivity : Activity() {
             append(device.manufacturer)
             append(' ')
             append(device.model)
-            append('\\n')
+            append('\n')
             append("Android ")
             append(device.androidRelease)
             append(" (API ")
@@ -103,8 +89,10 @@ class MainActivity : Activity() {
             )
         ).snapshot()
 
-        accessibilityStatus.text = "Accessibility  ·  ${snapshot.find(CapabilityId("accessibility"))?.state.displayLabel()}"
-        shizukuStatus.text = "Shizuku  ·  ${snapshot.find(CapabilityId("shizuku"))?.state.displayLabel()}"
+        accessibilityStatus.text = "Accessibility  ·  " +
+            snapshot.find(CapabilityId("accessibility"))?.state.displayLabel()
+        shizukuStatus.text = "Shizuku  ·  " +
+            snapshot.find(CapabilityId("shizuku"))?.state.displayLabel()
     }
 
     private fun CapabilityState?.displayLabel(): String = when (this) {
