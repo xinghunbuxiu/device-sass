@@ -3,6 +3,7 @@ package com.lixh.device
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -153,13 +154,32 @@ class MainActivity : Activity() {
      * Installation and service startup remain explicit user actions.
      */
     private fun openShizukuSetup() {
-        val setupIntent = packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE)
-            ?: Intent(Intent.ACTION_VIEW, Uri.parse(SHIZUKU_DOWNLOAD_URL))
+        val managerInstalled = try {
+            packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0)
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            shizukuFeedback.text = "Unable to verify whether Shizuku is installed."
+            return
+        }
+
+        val setupIntent = if (managerInstalled) {
+            packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE) ?: run {
+                shizukuFeedback.text =
+                    "Shizuku is installed, but Android could not find an activity to open. Open Shizuku manually."
+                return
+            }
+        } else {
+            Intent(Intent.ACTION_VIEW, Uri.parse(SHIZUKU_DOWNLOAD_URL))
+        }
 
         try {
             startActivity(setupIntent)
         } catch (_: ActivityNotFoundException) {
             shizukuFeedback.text = "Unable to open Shizuku setup. Visit $SHIZUKU_DOWNLOAD_URL"
+        } catch (_: SecurityException) {
+            shizukuFeedback.text = "Android blocked opening Shizuku setup. Open it manually."
         }
     }
 
