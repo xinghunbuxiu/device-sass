@@ -58,6 +58,9 @@ class TaskInbox(
 ) {
     fun receive(offer: ValidatedTaskOffer): InboxReceiveResult {
         val now = clock()
+        if (!offer.expiresAt.isAfter(now)) {
+            throw TaskOfferValidationException("task_expired", "Task offer has expired.")
+        }
         val candidate = TaskInboxRecord(
             taskId = offer.taskId,
             payloadSha256 = offer.payloadSha256,
@@ -73,11 +76,19 @@ class TaskInbox(
         return if (inserted) InboxReceiveResult.Stored(stored) else InboxReceiveResult.Duplicate(stored)
     }
 
-    fun accept(taskId: String, expiresAt: Instant? = null): TaskInboxRecord {
-        if (expiresAt != null && !expiresAt.isAfter(clock())) {
-            return transition(taskId, InboxTaskStatus.RECEIVED, InboxTaskStatus.EXPIRED)
+    fun accept(offer: ValidatedTaskOffer): TaskInboxRecord {
+        val stored = store.get(offer.taskId)
+            ?: throw TaskInboxStateException(
+                offer.taskId, InboxTaskStatus.RECEIVED, InboxTaskStatus.ACCEPTED
+            )
+        if (stored.payloadSha256 != offer.payloadSha256) {
+            throw TaskIdPayloadConflictException(offer.taskId)
         }
-        return transition(taskId, InboxTaskStatus.RECEIVED, InboxTaskStatus.ACCEPTED)
+        return if (!offer.expiresAt.isAfter(clock())) {
+            transition(offer.taskId, InboxTaskStatus.RECEIVED, InboxTaskStatus.EXPIRED)
+        } else {
+            transition(offer.taskId, InboxTaskStatus.RECEIVED, InboxTaskStatus.ACCEPTED)
+        }
     }
 
     fun markReceivedFailure(taskId: String): TaskInboxRecord =
