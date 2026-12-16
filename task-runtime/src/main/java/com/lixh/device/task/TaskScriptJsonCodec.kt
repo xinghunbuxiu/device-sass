@@ -12,6 +12,8 @@ import com.google.gson.JsonParser
  */
 object TaskScriptJsonCodec {
     private const val MAX_JSON_LENGTH = 65_536
+    private const val DEFAULT_STEP_TIMEOUT_MS = 15_000L
+    private const val DEFAULT_MINIMUM_CONFIDENCE = 0.8f
 
     fun decode(json: String): TaskScript {
         require(json.length <= MAX_JSON_LENGTH) { "Task script payload is too large." }
@@ -151,7 +153,7 @@ object TaskScriptJsonCodec {
         requiredLong(name).also { require(it in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) }.toInt()
 
     private fun JsonObject.optionalInt(name: String): Int? =
-        optionalLong(name)?.also { require(it in Int.MIN_VALUE..Int.MAX_VALUE) }?.toInt()
+        optionalLong(name)?.also { require(it in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) }?.toInt()
 
     private fun JsonObject.requiredLong(name: String): Long {
         val element = get(name)
@@ -195,8 +197,4 @@ object TaskScriptJsonCodec {
 
     private fun JsonObject.requireOnly(allowed: Set<String>) = requireOnlyKeys(this, allowed)
 
-    private companion object {
-        const val DEFAULT_STEP_TIMEOUT_MS = 15_000L
-        const val DEFAULT_MINIMUM_CONFIDENCE = 0.8f
-    }
 }
