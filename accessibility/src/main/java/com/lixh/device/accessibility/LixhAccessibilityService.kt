@@ -2,7 +2,9 @@ package com.lixh.device.accessibility
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityService.ScreenshotResult
+import android.accessibilityservice.GestureDescription
 import android.graphics.Bitmap
+import android.graphics.Path
 import android.graphics.Point
 import android.hardware.display.DisplayManager
 import android.os.Build
@@ -13,7 +15,7 @@ import com.lixh.device.vision.ScreenFrame
 import com.lixh.device.vision.ScreenFrameMetadata
 import java.lang.ref.WeakReference
 
-/** User-enabled service; no window-tree retrieval or gestures. Capture is explicit and on demand. */
+/** User-enabled service; screen capture and point taps are explicit, on-demand operations. */
 class LixhAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -88,6 +90,31 @@ class LixhAccessibilityService : AccessibilityService() {
         })
     }
 
+    private fun tapPoint(x: Float, y: Float, durationMs: Long, callback: (String?) -> Unit) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+            callback("gesture_api_unsupported")
+            return
+        }
+        if (!x.isFinite() || !y.isFinite() || x < 0f || y < 0f || durationMs !in 1L..1_000L) {
+            callback("gesture_invalid_arguments")
+            return
+        }
+        val path = Path().apply { moveTo(x, y) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, durationMs))
+            .build()
+        val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) {
+                callback(null)
+            }
+
+            override fun onCancelled(gestureDescription: GestureDescription?) {
+                callback("gesture_cancelled")
+            }
+        }, null)
+        if (!accepted) callback("gesture_dispatch_rejected")
+    }
+
     private data class DisplayGeometry(
         val widthPx: Int,
         val heightPx: Int,
@@ -115,6 +142,18 @@ class LixhAccessibilityService : AccessibilityService() {
             val service = activeService?.get()
             if (service == null) callback(ScreenCaptureResult.Failure("accessibility_service_not_connected"))
             else service.captureScreen(callback)
+        }
+
+        internal fun requestTap(x: Float, y: Float, durationMs: Long, callback: (String?) -> Unit) {
+            val service = activeService?.get()
+            if (service == null) {
+                callback("accessibility_service_not_connected")
+            } else {
+                service.mainExecutor.execute {
+                    if (activeService?.get() !== service) callback("accessibility_service_not_connected")
+                    else service.tapPoint(x, y, durationMs, callback)
+                }
+            }
         }
     }
 }
