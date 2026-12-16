@@ -24,7 +24,7 @@ The PWA is an editor and control surface, not an execution host. A browser canno
 - capability: capability contracts and registry.
 - accessibility: user-enabled screenshot capture and constrained point-tap gesture adapter; no window-tree scraping or arbitrary gestures.
 - shizuku: optional Shizuku capability adapter; never a core runtime dependency.
-- task-runtime: versioned script/action contracts, strict JSON codec, lifecycle transitions, local interpreter, cancellation, retries, and step events.
+- task-runtime: versioned script/action contracts, strict JSON codec, local session lifecycle, interpreter, cancellation, retries, and step events.
 - vision: screenshot frame ownership, capture-time display geometry, and metadata.
 - ocr: on-device text recognition providers, frame-relative text observations, and screenshot-to-display coordinate mapping.\n- automation: Android task-action adapter that owns a per-task frame, performs bounded capture/OCR/tap operations, and rejects ambiguous text matches.
 - device-transport (planned): authenticated device-initiated connection, task delivery, heartbeat, acknowledgements, and result streaming.
@@ -97,10 +97,10 @@ Implemented:
 Not implemented yet:
 - PWA script editor and task transport; task-runtime now contains versioned script validation, strict JSON encode/decode, lifecycle transitions, and a local execution engine with bounded retries, cooperative cancellation, step events, and executor timeout contracts. Android action providers and end-to-end integration remain unimplemented.
 - Device pairing identity and task transport.
-- Task-runtime CAPTURE_SCREEN action integration and streamed screenshot artifact handling.
+- Remote task transport and streamed screenshot artifact handling.
 - Mapping validation on physical devices with different display sizes, densities, and rotations.
 - OCR accuracy and latency validation on a representative real-device/app corpus.
-- Full closed-loop task integration, runtime scheduling, and result verification on physical devices.
+- Full closed-loop task integration, runtime scheduling, and result verification on physical devices.\n- Physical-device validation of the app-level local task session, Accessibility screenshot capture, cancellation, and resource cleanup.
 - PWA control surface and backend task routing.
 
 CI success verifies compilation and unit tests only. It does not replace real-device validation of Android permissions, screen capture, OCR accuracy, or UI automation.
