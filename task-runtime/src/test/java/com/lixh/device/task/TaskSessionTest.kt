@@ -87,6 +87,40 @@ class TaskSessionTest {
         assertEquals(1, closeCount)
     }
 
+
+    @Test
+    fun cancellationAfterSchedulingStopsBeforeFirstAction() {
+        var scheduled: Runnable? = null
+        var executed = false
+        var closeCount = 0
+        val worker = Executor { command -> scheduled = command }
+        val executor = object : TaskActionExecutor, AutoCloseable {
+            override fun execute(action: TaskAction, timeoutMs: Long, control: TaskRunControl): TaskActionResult {
+                executed = true
+                return TaskActionResult.success()
+            }
+            override fun close() { closeCount++ }
+        }
+        val session = TaskSession(executor, worker)
+
+        val future = session.start(
+            TaskScript(
+                1, "cancel-running-test", 1,
+                listOf(
+                    TaskStep("wait", WaitAction(1)),
+                    TaskStep("finish", FinishAction("complete"))
+                )
+            )
+        )
+        assertTrue(session.cancel())
+        scheduled!!.run()
+
+        assertEquals(TaskState.CANCELLED, future.get().state)
+        assertEquals(TaskSessionState.CANCELLED, session.state)
+        assertFalse(executed)
+        assertEquals(1, closeCount)
+    }
+
     private fun script() = TaskScript(
         1, "session-test", 1,
         listOf(TaskStep("finish", FinishAction("complete")))
