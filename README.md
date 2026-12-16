@@ -95,7 +95,7 @@ Implemented:
 - Android task-action adapter for WAIT, CAPTURE_SCREEN, FIND_TEXT, TAP_TEXT, and fresh-frame ASSERT_TEXT; per-task screenshot ownership and bounded asynchronous waits.
 - Local TaskSession with single-use execution, cooperative cancellation, terminal result mapping, and deterministic adapter cleanup.
 - App-level local capture task entry point with step-event feedback and cancellation.
-- CI build, module unit tests, and debug APK artifact upload. The task-session core passed CI in run #108; the subsequent app-integration build in run #109 failed and is awaiting a clean rerun after dependency correction.
+- CI build, module unit tests, and debug APK artifact upload. Android CI run #114 (commit `4b9bcbf`) passed, including `:app:assembleDebug`, all configured module unit tests, and APK artifact upload.
 
 Not implemented yet:
 - PWA script editor and remote task transport.
