@@ -241,4 +241,14 @@ The offer is canonicalized (object keys sorted recursively) and SHA-256 hashed b
 
 The SQLite inbox persists RECEIVED, ACCEPTED, STARTED, and terminal states. The caller must commit ACCEPTED before sending task.accepted, and commit STARTED before invoking the local executor. On Agent process startup, recoverInterruptedTasks() changes persisted STARTED tasks to INTERRUPTED; they are not automatically replayed. This provides durable acceptance and duplicate suppression, not exactly-once execution across process crashes.
 
-The inbox is not yet wired to a network transport or App startup. Startup recovery must be integrated before remote task dispatch is enabled.
+The current `TaskSessionCoordinator` now connects the strict offer validator, SQLite inbox, and local `TaskSession`:
+
+- `receive(payloadJson)` parses and validates an untrusted JSON offer, then persists it idempotently. Repeated task IDs with the same canonical hash return the existing record; a different hash is a conflict.
+- `acceptAndStart(taskId)` revalidates the persisted canonical payload and its hash before acting. RECEIVED is committed as ACCEPTED before the session is prepared; STARTED is committed before the local action executor is invoked.
+- An ACCEPTED task can resume after process death because execution is guaranteed not to begin until STARTED is committed. An expired RECEIVED or ACCEPTED task is transitioned to EXPIRED instead of starting.
+- A STARTED task recovered after process death becomes INTERRUPTED and is never automatically replayed. This avoids duplicating external UI actions whose completion cannot be known after a crash.
+- TaskSession receives the offer's maxRuntimeMs as a monotonic total execution deadline. Each provider receives the lesser of its step timeout and remaining task budget.
+- Cancellation is cooperative. Terminal state is persisted after the local session completes; if terminal persistence fails, the durable STARTED row remains eligible for startup recovery as INTERRUPTED.
+- The coordinator exposes a local observer callback only after state persistence. It does not send network acknowledgements, and observer callbacks are not a durable event outbox.
+
+The coordinator is covered by JVM lifecycle tests for successful execution, duplicate delivery, expiry before acceptance, safe resumption from ACCEPTED, and non-replay of INTERRUPTED tasks. It is not yet wired to Android App startup or a network transport. Do not enable remote dispatch until device enrollment, authenticated transport, durable event outbox/replay, and startup recovery wiring are implemented and validated.
