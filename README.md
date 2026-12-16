@@ -2,63 +2,125 @@
 
 Android device-side agent for the Lixh platform.
 
-## Project status
+## Product direction
 
-This repository is the clean implementation of Lixh Device. The historical `ActivtyChange` repository is a reference only; its implementation is not imported wholesale.
+Lixh Device is the on-device execution agent. The primary operator interface is a PWA; a dedicated desktop controller is not a product requirement.
 
-## Initial engineering scope
+The main workflow is:
 
-1. Device identity and read-only device information.
-2. Capability discovery and availability reporting.
-3. Explicit permission and privilege-state inspection.
-4. Local task execution with bounded inputs, cancellation, timeouts, and verifiable results.
-5. Structured execution logs.
+1. Author and validate automation scripts in the PWA.
+2. Dispatch a bounded task to a paired device through the task channel.
+3. Execute the task locally in the Android Agent.
+4. Capture screen images and relevant device state.
+5. Run OCR / visual interpretation and use the result to select the next declared action.
+6. Verify the outcome and stream structured status, logs, and selected images back to the PWA.
 
-Accessibility and Shizuku are optional capability providers. Shizuku is not a runtime prerequisite. No cloud endpoint may submit arbitrary shell commands to the device.
+The PWA is an editor and control surface, not an execution host. A browser cannot directly run host ADB commands or access arbitrary device files. Devices should establish an authenticated outbound connection to the task service for normal operation.
 
 ## Architecture boundaries
 
-- `app`: Android application composition and user-facing status.
-- `device-core`: device metadata and platform abstractions.
-- `capability`: capability contracts and registry.
-- `accessibility`: Accessibility capability adapter.
-- `shizuku`: optional Shizuku capability adapter.
-- `task-runtime`: bounded task lifecycle and execution contracts.
-- `execution-log`: structured local execution records.
-- `app-adapter`: target-app identification and app-specific adapters.
-- `vision`: reserved for a later, separately validated implementation.
-- `desktop/` (planned): separate desktop controller for host-side ADB and scrcpy. It is not part of the Android application or its Gradle modules.
+- app: Android application composition, onboarding, and user-facing status.
+- device-core: device metadata and platform abstractions.
+- capability: capability contracts and registry.
+- accessibility: Accessibility capability adapter and, in a later milestone, controlled UI actions.
+- shizuku: optional Shizuku capability adapter; never a core runtime dependency.
+- task-runtime (planned): task lifecycle, script validation, execution state, cancellation, deadlines, and action dispatch.
+- vision (planned): screenshot ingestion, OCR, coordinate mapping, visual observations, and result verification.
+- device-transport (planned): authenticated device-initiated connection, task delivery, heartbeat, acknowledgements, and result streaming.
+- pwa/ (planned, separate application): script authoring, device inventory, task dispatch, live execution view, and artifact review.
+- execution-log (planned): structured, privacy-aware execution records.
+- app-adapter (planned): target-app identification and app-specific selectors/workflows.
 
-Modules are introduced only when they have a concrete responsibility and testable behavior. This list is a boundary plan, not a requirement to create empty modules up front.
+Modules are introduced only when they have concrete responsibilities and testable behavior. This list is a boundary plan, not a requirement to create empty modules up front.
+
+## Script and execution model
+
+Automation scripts are declarative task plans, not unrestricted Python or shell programs. A script is validated before dispatch and contains only registered action types, typed parameters, bounded loops/retries, explicit waits, observation conditions, and success/failure criteria.
+
+The Android Agent interprets the validated plan locally. Every action is checked again on-device immediately before execution. Each task has:
+- a unique task and step identity;
+- an explicit lifecycle state;
+- a deadline, per-step timeout, and cancellation path;
+- bounded retry and resource limits;
+- structured observations and results;
+- optional screenshot artifacts associated with a step.
+
+No remote caller or script receives arbitrary shell execution. ADB commands remain a development/bootstrap mechanism and are not the general-purpose automation API.
+
+## Image, OCR, and closed-loop automation
+
+The intended interaction loop is:
+
+**observe -> recognize -> decide from declared steps -> act -> observe -> verify**
+
+- Screen capture must use an Android-supported, user-approved capture path (initially evaluate MediaProjection and its consent/lifecycle requirements).
+- OCR converts image regions into text observations with confidence and bounding boxes.
+- Coordinate mapping must account for screenshot dimensions, display rotation, density, insets, and scaling before an action can target a point.
+- Accessibility semantics should be preferred when a stable node/action is available; OCR coordinates are a fallback for interfaces without usable semantics.
+- Every action must be followed by an observable verification condition where practical. A tap being dispatched is not proof that the intended UI state changed.
+- Images and OCR text can contain private information. Capture, retention, upload, redaction, and user visibility must be explicit policies.
+
+OCR engine selection and on-device versus server-side processing remain implementation decisions until accuracy, latency, offline behavior, and privacy are measured.
+
+## Device connection and ADB
+
+ADB wireless pairing/connect is useful for development, installation, debugging, and device recovery. It is not the normal PWA-to-device task channel.
+
+For normal operation, the Android Agent should initiate an authenticated outbound connection to the task service and receive only tasks addressed to its paired device identity. This avoids requiring a browser PWA to execute ADB and avoids exposing ADB TCP ports to the public Internet.
+
+Private VPN or an authenticated tunnel may be used for development and controlled remote access. Raw ADB TCP ports must never be exposed directly to the public Internet. The historical GameWxQRlogin ADB/scrcpy prototype is a technical reference for pairing, connection, device selection, and screen streaming; its desktop UI is not a required Lixh component. Do not treat its prototype as a completed or device-verified runtime.
+
+## Security and permission boundaries
+
+- Device pairing and task dispatch require authenticated device identity and explicit owner approval.
+- Task payloads are schema-validated and bound to an allowed action registry.
+- Permission and capability checks happen on-device immediately before privileged operations.
+- Accessibility, MediaProjection, Shizuku, and any future Root integration require distinct capability and authorization checks.
+- No silent permission prompts, background installation, or automatic activation of third-party services.
+- Task results and images are scoped to the requesting account/device and use bounded retention.
+- Shizuku is optional; ADB-started Shizuku does not imply root privileges.
+- No arbitrary shell execution is exposed to scripts, remote callers, or general task payloads.
+
+## Current implementation status
+
+Implemented:
+- Read-only device metadata.
+- Capability contracts and deterministic capability registry.
+- Accessibility service registration and read-only enabled-state inspection.
+- Shizuku optional capability inspection and explicit permission request flow.
+- CI build, unit tests, and debug APK artifact upload.
+
+Not implemented yet:
+- Script schema/editor or task interpreter.
+- Device pairing identity and task transport.
+- Screenshot capture pipeline.
+- OCR and visual observation model.
+- Closed-loop UI automation and result verification.
+- PWA control surface and backend task routing.
+
+CI success verifies compilation and unit tests only. It does not replace real-device validation of Android permissions, screen capture, OCR accuracy, or UI automation.
 
 ## Development rules
 
-- Kotlin-first for the Android Agent; keep desktop technology isolated in `desktop/`.
+- Kotlin-first for the Android Agent.
+- Keep PWA and service implementation separate from Android platform code.
 - No arbitrary shell execution exposed to scripts, remote callers, or general task payloads.
 - Permission checks happen on-device immediately before privileged operations.
-- Every task has an explicit state, bounded execution time, and observable result.
+- Every task has explicit state, bounded execution time, cancellation, and observable result.
 - Add tests with each behavior; do not claim validation that has not been run.
 - Keep commits small and reviewable.
 
 ## Capability contract
 
-The `capability` module is platform-neutral at its public boundary:
+The capability module is platform-neutral at its public boundary:
 
-- A `CapabilityProvider` performs a read-only local inspection.
+- A CapabilityProvider performs a read-only local inspection.
 - Inspection must not open permission dialogs, start services, or execute privileged work.
-- A `CapabilityDescriptor` reports a stable ID, state, provider identity, optional provider version, and a non-sensitive reason code.
-- A `CapabilityRegistry` produces a deterministic snapshot and isolates provider inspection exceptions as `ERROR`.
+- A CapabilityDescriptor reports a stable ID, state, provider identity, optional provider version, and a non-sensitive reason code.
+- A CapabilityRegistry produces a deterministic snapshot and isolates provider inspection exceptions as ERROR.
 - Duplicate capability IDs are rejected; one provider owns one capability ID in a snapshot.
 
-`AVAILABLE` means the provider reports its prerequisite state as ready. It is not a blanket authorization to execute arbitrary operations. Every privileged operation must still re-check its own permission and parameters at execution time.
-
-## Desktop ADB and scrcpy direction
-
-The desktop controller owns the host computer's ADB executable, USB/Wireless debugging connections, device inventory, and optional scrcpy processes. ADB is a desktop-to-device transport/bootstrap channel, not an Android app dependency. scrcpy is an optional desktop-side screen mirror/control process bound to an explicitly selected device serial.
-
-Reusable host-side ADB and scrcpy primitives from the historical GameWxQRlogin prototype have been migrated into [desktop/adb-bridge](desktop/adb-bridge/) as a standalone Rust library. It covers ADB discovery, wireless pair/connect/disconnect, endpoint and serial validation, bounded process execution, and per-device scrcpy process management. The desktop UI is not yet implemented or connected to this library. See [Desktop ADB Bridge](docs/desktop-adb-bridge.md) for boundaries and migration status.
-
-Wireless ADB pairing and connection use separate Android-displayed endpoints. Remote access may use a private VPN or authenticated tunnel, but raw ADB TCP ports must never be exposed directly to the public Internet. ADB-assisted Accessibility enablement is a separate, explicitly authorized operation and is not yet implemented.
+AVAILABLE means the provider reports its prerequisite state as ready. It is not a blanket authorization to execute arbitrary operations. Every privileged operation must still re-check its own permission and parameters at execution time.
 
 ## Accessibility setup
 
@@ -69,34 +131,14 @@ The app reports whether its own Accessibility service is enabled. To enable it:
 3. Find and enable the Lixh Device service in Android system settings.
 4. Return to the app; the status is refreshed when the activity resumes.
 
-Opening system settings is always an explicit user action. The app does not request this access automatically. The initial service configuration listens only for window-state-change events; it does not retrieve window content or perform gestures. This is a capability-status integration, not an automation feature.
+Opening system settings is always an explicit user action. The initial service configuration listens only for window-state-change events; it does not retrieve window content or perform gestures. This is currently a capability-status integration, not an automation feature.
 
 ## Shizuku capability and optional setup
 
-The `shizuku` module is an optional adapter using Shizuku API 13.1.5. Lixh Device does not bundle or silently install the Shizuku service.
+The shizuku module is an optional adapter using Shizuku API 13.1.5. Lixh Device does not bundle or silently install the Shizuku service.
 
-When the user selects **Enable Shizuku**:
+When the user selects **Enable Shizuku**, Lixh Device checks Binder/API/authorization state and guides the user to install or start Shizuku when needed. Installation, service startup, and permission approval remain explicit user actions. The current integration does not execute shell commands or bind a privileged UserService.
 
-1. Lixh Device checks whether the Shizuku Binder is available, whether the service API is supported, and whether this app is already authorized.
-2. If the Binder is unavailable, the app opens the installed Shizuku manager when present. Otherwise, it opens the official download page: https://shizuku.rikka.app/download/
-3. The user installs Shizuku if needed, then follows Shizuku's own instructions to start its service. On non-rooted devices this generally requires ADB; Android 11 and newer provide on-device Wireless debugging, while older versions generally require a computer.
-4. The user returns to Lixh Device and selects **Enable Shizuku** again. Lixh Device re-checks service/API compatibility before requesting its own authorization.
-5. If the service API is older than v11, the capability is reported as unavailable instead of repeatedly requesting permission.
-
-Package visibility for the Shizuku manager is declared narrowly in the app manifest. The app does not download or install APK files itself, does not start the Shizuku service on the user's behalf, and does not automatically retry a denied permission request.
-
-Capability inspection remains read-only:
-
-- Binder unavailable: user action is required to install/start Shizuku.
-- Server API older than v11: the capability is unavailable.
-- Binder available and this app authorized: the capability is ready.
-
-The app's permission request is made only after an explicit user action. The result listener is registered for the Activity lifetime; Binder received/dead listeners are registered while the Activity is started and removed when it stops. Returning from the Shizuku manager or authorization UI refreshes the displayed capability state.
-
-The current integration does not execute shell commands or bind a privileged UserService. Shizuku started with ADB has fewer privileges than a root-backed service; every future privileged operation must validate the exact required permission and parameters immediately before execution.
+Shizuku is not required for the PWA/task/vision architecture. Any future privileged operation must validate its exact required permission and parameters immediately before execution. A Shizuku service started through ADB has fewer privileges than a root-backed service.
 
 Official developer guide: https://github.com/RikkaApps/Shizuku-API
-
-## First acceptance milestone
-
-Install and launch the app, read basic device metadata, report Accessibility and Shizuku availability without requesting either permission automatically, and expose a structured capability snapshot. UI automation is added only after the permission and result-verification boundaries are tested.
