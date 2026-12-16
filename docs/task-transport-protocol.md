@@ -231,3 +231,14 @@ Each slice needs unit tests and explicit persistence failure behavior. Do not im
 - Cancellation request and terminal cancellation are separate events.
 - Screenshot upload is impossible unless explicitly allowed by task policy.
 - No arbitrary shell/code execution path exists.
+
+
+## Android task offer acceptance (implemented)
+
+The Agent validates a task.offer payload before storing it. The strict v1 payload contains only taskId, deviceId, expiresAt, maxRuntimeMs, and script. The device ID must match the enrolled device ID. Expiry must be in the future and no more than 24 hours ahead. Runtime is limited to 1 second through 30 minutes. The script is decoded by the existing strict TaskScriptJsonCodec. Payloads over 64 KiB are rejected.
+
+The offer is canonicalized (object keys sorted recursively) and SHA-256 hashed before it enters the inbox. Reuse of a task ID with the same hash is idempotent; reuse with a different hash is a protocol conflict.
+
+The SQLite inbox persists RECEIVED, ACCEPTED, STARTED, and terminal states. The caller must commit ACCEPTED before sending task.accepted, and commit STARTED before invoking the local executor. On Agent process startup, recoverInterruptedTasks() changes persisted STARTED tasks to INTERRUPTED; they are not automatically replayed. This provides durable acceptance and duplicate suppression, not exactly-once execution across process crashes.
+
+The inbox is not yet wired to a network transport or App startup. Startup recovery must be integrated before remote task dispatch is enabled.

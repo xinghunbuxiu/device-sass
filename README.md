@@ -28,7 +28,7 @@ The PWA is an editor and control surface, not an execution host. A browser canno
 - vision: screenshot frame ownership, capture-time display geometry, and metadata.
 - ocr: on-device text recognition providers, frame-relative text observations, and screenshot-to-display coordinate mapping.
 - automation: Android task-action adapter that owns a per-task frame, performs bounded capture/OCR/tap operations, and rejects ambiguous text matches.
-- device-transport: typed protocol-v1 message envelope and strict JSON codec; authenticated connection, enrollment, durable inbox/outbox, and task coordination remain planned.
+- device-transport: typed protocol-v1 message envelope, strict JSON codec, task-offer validation, and SQLite-backed durable task inbox with duplicate-ID protection and interrupted-task recovery. Authenticated connection, enrollment, durable outbox, and task coordination remain planned.
 - pwa/ (planned, separate application): script authoring, device inventory, task dispatch, live execution view, and artifact review.
 - execution-log (planned): structured, privacy-aware execution records.
 - app-adapter (planned): target-app identification and app-specific selectors/workflows.
@@ -104,7 +104,7 @@ Implemented:
 
 Not implemented yet:
 - PWA script editor and live remote task transport; only the protocol envelope/codec exists in device-transport.
-- Device enrollment/identity, authenticated connection, task delivery, durable acknowledgements, heartbeat, and result streaming.
+- Device enrollment/identity, authenticated connection, live task delivery, durable outbox acknowledgements, heartbeat, and result streaming. The inbox persists validated offers and local state transitions but is not yet connected to a remote channel.
 - Streamed screenshot artifact handling and remote result delivery.
 - Mapping validation on physical devices with different display sizes, densities, and rotations.
 - OCR accuracy and latency validation on a representative real-device/app corpus.
