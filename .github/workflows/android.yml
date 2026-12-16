@@ -33,7 +33,7 @@ jobs:
           gradle-version: "9.9.3"
 
       - name: Build and test
-        run: gradle :app:assembleDebug :device-core:testDebugUnitTest :capability:testDebugUnitTest :accessibility:testDebugUnitTest :shizuku:testDebugUnitTest :task-runtime:testDebugUnitTest :vision:testDebugUnitTest :ocr:testDebugUnitTest :automation:testDebugUnitTest
+        run: gradle :app:assembleDebug :device-core:testDebugUnitTest :capability:testDebugUnitTest :accessibility:testDebugUnitTest :shizuku:testDebugUnitTest :task-runtime:testDebugUnitTest :vision:testDebugUnitTest :ocr:testDebugUnitTest :automation:testDebugUnitTest :device-transport:testDebugUnitTest
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
