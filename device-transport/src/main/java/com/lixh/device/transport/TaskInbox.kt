@@ -80,6 +80,9 @@ class TaskInbox(
         return transition(taskId, InboxTaskStatus.RECEIVED, InboxTaskStatus.ACCEPTED)
     }
 
+    fun markReceivedFailure(taskId: String): TaskInboxRecord =
+        transition(taskId, InboxTaskStatus.RECEIVED, InboxTaskStatus.FAILED)
+
     fun markAcceptedFailure(taskId: String): TaskInboxRecord =
         transition(taskId, InboxTaskStatus.ACCEPTED, InboxTaskStatus.FAILED)
 
