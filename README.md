@@ -28,7 +28,7 @@ The PWA is an editor and control surface, not an execution host. A browser canno
 - vision: screenshot frame ownership, capture-time display geometry, and metadata.
 - ocr: on-device text recognition providers, frame-relative text observations, and screenshot-to-display coordinate mapping.
 - automation: Android task-action adapter that owns a per-task frame, performs bounded capture/OCR/tap operations, and rejects ambiguous text matches.
-- device-transport (protocol defined; implementation planned): authenticated device-initiated connection, task delivery, heartbeat, acknowledgements, and result streaming.
+- device-transport: typed protocol-v1 message envelope and strict JSON codec; authenticated connection, enrollment, durable inbox/outbox, and task coordination remain planned.
 - pwa/ (planned, separate application): script authoring, device inventory, task dispatch, live execution view, and artifact review.
 - execution-log (planned): structured, privacy-aware execution records.
 - app-adapter (planned): target-app identification and app-specific selectors/workflows.
@@ -100,11 +100,11 @@ Implemented:
 - Android task-action adapter for WAIT, CAPTURE_SCREEN, FIND_TEXT, TAP_TEXT, and fresh-frame ASSERT_TEXT; per-task screenshot ownership and bounded asynchronous waits.
 - Local TaskSession with single-use execution, cooperative cancellation, terminal result mapping, and deterministic adapter cleanup.
 - App-level local capture task entry point with step-event feedback and cancellation.
-- CI build, module unit tests, and debug APK artifact upload. Android CI run #114 (commit `4b9bcbf`) passed, including `:app:assembleDebug`, all configured module unit tests, and APK artifact upload.
+- CI build, module unit tests, and debug APK artifact upload. Android CI run #114 (commit `4b9bcbf`) passed. The new device-transport module is covered by the current CI run; its result is pending.
 
 Not implemented yet:
-- PWA script editor and remote task transport.
-- Device pairing identity, authenticated task delivery, acknowledgements, heartbeat, and result streaming.
+- PWA script editor and live remote task transport; only the protocol envelope/codec exists in device-transport.
+- Device enrollment/identity, authenticated connection, task delivery, durable acknowledgements, heartbeat, and result streaming.
 - Streamed screenshot artifact handling and remote result delivery.
 - Mapping validation on physical devices with different display sizes, densities, and rotations.
 - OCR accuracy and latency validation on a representative real-device/app corpus.
