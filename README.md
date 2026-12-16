@@ -35,7 +35,7 @@ Modules are introduced only when they have concrete responsibilities and testabl
 
 ## Script and execution model
 
-Automation scripts are declarative task plans, not unrestricted Python or shell programs. A script is validated before dispatch and contains only registered action types, typed parameters, bounded loops/retries, explicit waits, observation conditions, and success/failure criteria.
+Automation scripts are declarative task plans, not unrestricted Python or shell programs. A script is validated before dispatch and contains only registered action types, typed parameters, bounded retries, explicit waits, observation conditions, and success/failure criteria.
 
 The Android Agent interprets the validated plan locally. Every action is checked again on-device immediately before execution. Each task has:
 - a unique task and step identity;
