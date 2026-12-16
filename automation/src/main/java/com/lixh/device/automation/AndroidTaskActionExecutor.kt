@@ -94,7 +94,7 @@ class AndroidTaskActionExecutor(
             }
             AwaitOutcome.Cancelled -> TaskActionResult.failure("task_cancelled")
             AwaitOutcome.TimedOut -> TaskActionResult.failure("step_timeout")
-            AwaitOutcome.Failed -> TaskActionResult.failure("screen_capture_provider_exception")
+            is AwaitOutcome.Failed -> TaskActionResult.failure(outcome.reasonCode)
         }
     }
 
@@ -122,7 +122,7 @@ class AndroidTaskActionExecutor(
             is AwaitOutcome.Completed -> outcome.value
             AwaitOutcome.Cancelled -> return TaskActionResult.failure("task_cancelled")
             AwaitOutcome.TimedOut -> return TaskActionResult.failure("step_timeout")
-            AwaitOutcome.Failed -> return TaskActionResult.failure("ocr_provider_exception")
+            is AwaitOutcome.Failed -> return TaskActionResult.failure(outcome.reasonCode)
         }
         val matches = TextMatcher.find(result.observations, query, minimumConfidence)
         if (matches.isEmpty()) return TaskActionResult.failure("text_not_found")
@@ -165,7 +165,7 @@ class AndroidTaskActionExecutor(
             }
             AwaitOutcome.Cancelled -> TaskActionResult.failure("task_cancelled")
             AwaitOutcome.TimedOut -> TaskActionResult.failure("step_timeout")
-            AwaitOutcome.Failed -> TaskActionResult.failure("gesture_provider_exception")
+            is AwaitOutcome.Failed -> TaskActionResult.failure(outcome.reasonCode)
         }
     }
 
@@ -179,7 +179,7 @@ class AndroidTaskActionExecutor(
                 ?.let { ScreenFrame(it, frame.metadata) }
         } catch (_: Exception) {
             null
-        } ?: return AwaitOutcome.Failed
+        } ?: return AwaitOutcome.Failed("ocr_input_unavailable")
 
         return awaitCallback<OcrRecognitionResult>(timeoutMs, control, { callback ->
             ocrProvider.recognize(copy) { recognition ->
@@ -190,11 +190,11 @@ class AndroidTaskActionExecutor(
             when (outcome) {
                 is AwaitOutcome.Completed -> when (val result = outcome.value) {
                     is OcrRecognitionResult.Success -> AwaitOutcome.Completed(result.result)
-                    is OcrRecognitionResult.Failure -> AwaitOutcome.Failed
+                    is OcrRecognitionResult.Failure -> AwaitOutcome.Failed(result.reasonCode)
                 }
                 AwaitOutcome.Cancelled -> AwaitOutcome.Cancelled
                 AwaitOutcome.TimedOut -> AwaitOutcome.TimedOut
-                AwaitOutcome.Failed -> AwaitOutcome.Failed
+                is AwaitOutcome.Failed -> outcome
             }
         }
     }
@@ -219,7 +219,7 @@ class AndroidTaskActionExecutor(
             }
         } catch (_: Exception) {
             delivered.set(true)
-            return AwaitOutcome.Failed
+            return AwaitOutcome.Failed("callback_registration_failed")
         }
 
         val deadline = SystemClock.elapsedRealtime() + timeoutMs
@@ -253,7 +253,7 @@ class AndroidTaskActionExecutor(
         data class Completed<T>(val value: T) : AwaitOutcome<T>
         data object Cancelled : AwaitOutcome<Nothing>
         data object TimedOut : AwaitOutcome<Nothing>
-        data object Failed : AwaitOutcome<Nothing>
+        data class Failed(val reasonCode: String) : AwaitOutcome<Nothing>
     }
 
     private companion object {
