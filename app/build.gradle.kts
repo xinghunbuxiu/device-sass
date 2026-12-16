@@ -20,5 +20,6 @@ dependencies {
     implementation(project(":capability"))
     implementation(project(":accessibility"))
     implementation(project(":vision"))
+    implementation(project(":ocr"))
     implementation(project(":shizuku"))
 }

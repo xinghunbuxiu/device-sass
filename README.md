@@ -25,7 +25,8 @@ The PWA is an editor and control surface, not an execution host. A browser canno
 - accessibility: Accessibility capability adapter and, in a later milestone, controlled UI actions.
 - shizuku: optional Shizuku capability adapter; never a core runtime dependency.
 - task-runtime: versioned script/action contracts and task-state transition rules; the local interpreter is not implemented yet.
-- vision: screenshot frame contracts and metadata; OCR, coordinate mapping, visual observations, and result verification are the next increments.
+- vision: screenshot frame ownership, capture contracts, and metadata.
+- ocr: on-device text recognition providers and frame-relative text observations; coordinate mapping and visual verification remain separate increments.
 - device-transport (planned): authenticated device-initiated connection, task delivery, heartbeat, acknowledgements, and result streaming.
 - pwa/ (planned, separate application): script authoring, device inventory, task dispatch, live execution view, and artifact review.
 - execution-log (planned): structured, privacy-aware execution records.
@@ -54,7 +55,7 @@ The intended interaction loop is:
 **observe -> recognize -> decide from declared steps -> act -> observe -> verify**
 
 - Screen capture must use an Android-supported, user-approved capture path (initially use the user-enabled Accessibility screenshot API on Android 11+; MediaProjection remains a separate option for cases that need it).
-- OCR converts image regions into text observations with confidence and bounding boxes.
+- OCR converts image regions into text observations with confidence, language codes, and pixel bounding boxes in the source-frame coordinate space. The initial ML Kit Latin and Chinese models are bundled for on-device recognition; this provider does not upload screenshots or OCR text.
 - Coordinate mapping must account for screenshot dimensions, display rotation, density, insets, and scaling before an action can target a point.
 - Accessibility semantics should be preferred when a stable node/action is available; OCR coordinates are a fallback for interfaces without usable semantics.
 - Every action must be followed by an observable verification condition where practical. A tap being dispatched is not proof that the intended UI state changed.
@@ -87,6 +88,8 @@ Implemented:
 - Read-only device metadata.
 - Capability contracts and deterministic capability registry.
 - Vision frame metadata and user-triggered Accessibility screenshot capture on Android 11+.
+- OCR result contracts with immutable observations, validated confidence/language values, and source-frame pixel bounding boxes.
+- Bundled ML Kit Latin and Chinese OCR providers; the app currently exposes a Chinese OCR action for the latest captured frame.
 - Accessibility service registration and read-only enabled-state inspection.
 - Shizuku optional capability inspection and explicit permission request flow.
 - CI build, unit tests, and debug APK artifact upload.
@@ -94,8 +97,9 @@ Implemented:
 Not implemented yet:
 - PWA script editor and task transport; task-runtime now contains versioned script validation, strict JSON encode/decode, lifecycle transitions, and a local execution engine with bounded retries, cooperative cancellation, step events, and executor timeout contracts. Android action providers and end-to-end integration remain unimplemented.
 - Device pairing identity and task transport.
-- Screenshot capture pipeline.
-- OCR and visual observation model.
+- Task-runtime CAPTURE_SCREEN action integration and streamed screenshot artifact handling.
+- Coordinate mapping from OCR frame pixels to actionable display coordinates.
+- OCR accuracy and latency validation on a representative real-device/app corpus.
 - Closed-loop UI automation and result verification.
 - PWA control surface and backend task routing.
 

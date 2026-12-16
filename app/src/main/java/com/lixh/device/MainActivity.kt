@@ -1,6 +1,7 @@
 package com.lixh.device
 
 import android.app.Activity
+import android.graphics.Bitmap
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -24,6 +25,9 @@ import com.lixh.device.shizuku.ShizukuPermissionController
 import com.lixh.device.shizuku.ShizukuPermissionRequestResult
 import com.lixh.device.vision.ScreenCaptureResult
 import com.lixh.device.vision.ScreenFrame
+import com.lixh.device.ocr.MlKitOcrProvider
+import com.lixh.device.ocr.OcrRecognitionResult
+import com.lixh.device.ocr.OcrScript
 
 class MainActivity : Activity() {
     private lateinit var deviceStatus: TextView
@@ -31,9 +35,13 @@ class MainActivity : Activity() {
     private lateinit var shizukuStatus: TextView
     private lateinit var shizukuFeedback: TextView
     private lateinit var captureFeedback: TextView
+    private lateinit var ocrFeedback: TextView
+    private lateinit var ocrOutput: TextView
+    private lateinit var recognizeTextButton: Button
     private lateinit var screenshotPreview: ImageView
     private var displayedFrame: ScreenFrame? = null
     private val screenCaptureProvider = AccessibilityScreenCaptureProvider()
+    private val ocrProvider = MlKitOcrProvider(OcrScript.CHINESE)
 
     private val shizukuPermissionController = ShizukuPermissionController()
     private val shizukuEventMonitor = ShizukuEventMonitor()
@@ -46,6 +54,13 @@ class MainActivity : Activity() {
         shizukuStatus = TextView(this).apply { textSize = 16f }
         shizukuFeedback = TextView(this).apply { textSize = 14f }
         captureFeedback = TextView(this).apply { textSize = 14f }
+        ocrFeedback = TextView(this).apply { textSize = 14f }
+        ocrOutput = TextView(this).apply { textSize = 14f }
+        recognizeTextButton = Button(this).apply {
+            text = "Recognize Text (Chinese)"
+            isEnabled = false
+            setOnClickListener { recognizeScreen() }
+        }
         screenshotPreview = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             adjustViewBounds = true
@@ -95,6 +110,9 @@ class MainActivity : Activity() {
             addView(shizukuFeedback)
             addView(captureScreenButton, buttonLayoutParams())
             addView(captureFeedback)
+            addView(recognizeTextButton, buttonLayoutParams())
+            addView(ocrFeedback)
+            addView(ocrOutput)
             addView(screenshotPreview, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(320)))
         }
 
@@ -137,6 +155,7 @@ class MainActivity : Activity() {
         shizukuEventMonitor.unregisterPermissionResultListener()
         displayedFrame?.close()
         displayedFrame = null
+        ocrProvider.close()
         super.onDestroy()
     }
 
@@ -149,12 +168,53 @@ class MainActivity : Activity() {
                         if (isFinishing || isDestroyed) result.frame.close() else {
                             displayedFrame?.close()
                             displayedFrame = result.frame
+                            recognizeTextButton.isEnabled = true
+                            ocrOutput.text = ""
+                            ocrFeedback.text = "Screenshot ready for local OCR."
                             screenshotPreview.setImageBitmap(result.frame.bitmap)
                             val m = result.frame.metadata
                             captureFeedback.text = "Captured ${m.width} × ${m.height}, rotation ${m.rotationDegrees}°."
                         }
                     }
                     is ScreenCaptureResult.Failure -> captureFeedback.text = "Screen capture unavailable: ${result.reasonCode}"
+                }
+            }
+        }
+    }
+
+    private fun recognizeScreen() {
+        val source = displayedFrame
+        if (source == null) {
+            ocrFeedback.text = "Capture a screen before running OCR."
+            return
+        }
+
+        val bitmapCopy = source.bitmap.copy(Bitmap.Config.ARGB_8888, false)
+        if (bitmapCopy == null) {
+            ocrFeedback.text = "Unable to prepare the screenshot for OCR."
+            return
+        }
+
+        val processingFrame = ScreenFrame(bitmapCopy, source.metadata)
+        recognizeTextButton.isEnabled = false
+        ocrFeedback.text = "Recognizing text locally..."
+        ocrOutput.text = ""
+
+        ocrProvider.recognize(processingFrame) { result ->
+            processingFrame.close()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                recognizeTextButton.isEnabled = displayedFrame != null
+                when (result) {
+                    is OcrRecognitionResult.Success -> {
+                        val observations = result.result.observations
+                        ocrFeedback.text =
+                            "Found ${observations.size} text regions in ${result.result.processingDurationMillis} ms."
+                        ocrOutput.text = observations.joinToString("\n") { it.text }
+                    }
+                    is OcrRecognitionResult.Failure -> {
+                        ocrFeedback.text = "OCR unavailable: ${result.reasonCode}"
+                    }
                 }
             }
         }
