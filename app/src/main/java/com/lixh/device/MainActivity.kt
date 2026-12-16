@@ -28,6 +28,14 @@ import com.lixh.device.vision.ScreenFrame
 import com.lixh.device.ocr.MlKitOcrProvider
 import com.lixh.device.ocr.OcrRecognitionResult
 import com.lixh.device.ocr.OcrScript
+import com.lixh.device.automation.AndroidTaskActionExecutor
+import com.lixh.device.task.CaptureScreenAction
+import com.lixh.device.task.FinishAction
+import com.lixh.device.task.TaskScript
+import com.lixh.device.task.TaskSession
+import com.lixh.device.task.TaskSessionState
+import com.lixh.device.task.TaskStep
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private lateinit var deviceStatus: TextView
@@ -39,6 +47,11 @@ class MainActivity : Activity() {
     private lateinit var ocrOutput: TextView
     private lateinit var recognizeTextButton: Button
     private lateinit var screenshotPreview: ImageView
+    private lateinit var taskStatus: TextView
+    private lateinit var taskStartButton: Button
+    private lateinit var taskCancelButton: Button
+    private val taskWorker = Executors.newSingleThreadExecutor()
+    private var activeTaskSession: TaskSession? = null
     private var displayedFrame: ScreenFrame? = null
     private val screenCaptureProvider = AccessibilityScreenCaptureProvider()
     private val ocrProvider = MlKitOcrProvider(OcrScript.CHINESE)
@@ -60,6 +73,16 @@ class MainActivity : Activity() {
             text = "Recognize Text (Chinese)"
             isEnabled = false
             setOnClickListener { recognizeScreen() }
+        }
+        taskStatus = TextView(this).apply { textSize = 14f }
+        taskStartButton = Button(this).apply {
+            text = "Run Local Capture Task"
+            setOnClickListener { startLocalTask() }
+        }
+        taskCancelButton = Button(this).apply {
+            text = "Cancel Task"
+            isEnabled = false
+            setOnClickListener { cancelLocalTask() }
         }
         screenshotPreview = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -113,6 +136,13 @@ class MainActivity : Activity() {
             addView(recognizeTextButton, buttonLayoutParams())
             addView(ocrFeedback)
             addView(ocrOutput)
+            addView(TextView(this@MainActivity).apply {
+                text = "Local Task Runtime"
+                textSize = 20f
+            })
+            addView(taskStartButton, buttonLayoutParams())
+            addView(taskCancelButton, buttonLayoutParams())
+            addView(taskStatus)
             addView(screenshotPreview, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(320)))
         }
 
@@ -156,7 +186,72 @@ class MainActivity : Activity() {
         displayedFrame?.close()
         displayedFrame = null
         ocrProvider.close()
+        activeTaskSession?.close()
+        activeTaskSession = null
+        taskWorker.shutdown()
         super.onDestroy()
+    }
+
+
+    /**
+     * Runs a small on-device integration task. Screen capture still requires the
+     * user to enable this app's Accessibility service in Android settings.
+     */
+    private fun startLocalTask() {
+        if (activeTaskSession?.state == TaskSessionState.RUNNING) return
+
+        val session = TaskSession(AndroidTaskActionExecutor(), taskWorker)
+        activeTaskSession = session
+        taskStartButton.isEnabled = false
+        taskCancelButton.isEnabled = true
+        taskStatus.text = "Starting local task..."
+
+        val script = TaskScript(
+            schemaVersion = TaskScript.CURRENT_SCHEMA_VERSION,
+            scriptId = "local-capture-check",
+            version = 1,
+            steps = listOf(
+                TaskStep(
+                    id = "capture-screen",
+                    action = CaptureScreenAction,
+                    timeoutMs = 20_000
+                ),
+                TaskStep(
+                    id = "finish",
+                    action = FinishAction("capture_completed")
+                )
+            )
+        )
+
+        session.start(script) { event ->
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    val suffix = event.resultCode?.let { " ($it)" }.orEmpty()
+                    taskStatus.text = "Step ${event.stepId}: ${event.type}$suffix"
+                }
+            }
+        }.whenComplete { result, error ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val completed = result?.completedStepCount ?: 0
+                taskStatus.text = if (error != null) {
+                    "Local task failed: execution_error"
+                } else {
+                    "Local task ${result.state}: ${result.resultCode}; completed steps: $completed"
+                }
+                taskCancelButton.isEnabled = false
+                taskStartButton.isEnabled = true
+                if (activeTaskSession === session) activeTaskSession = null
+            }
+        }
+    }
+
+    private fun cancelLocalTask() {
+        val session = activeTaskSession ?: return
+        if (session.cancel()) {
+            taskStatus.text = "Cancellation requested; waiting for the current operation to stop..."
+            taskCancelButton.isEnabled = false
+        }
     }
 
     private fun captureScreen() {
