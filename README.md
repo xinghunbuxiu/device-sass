@@ -27,12 +27,13 @@ Accessibility and Shizuku are optional capability providers. Shizuku is not a ru
 - `execution-log`: structured local execution records.
 - `app-adapter`: target-app identification and app-specific adapters.
 - `vision`: reserved for a later, separately validated implementation.
+- `desktop/` (planned): separate desktop controller for host-side ADB and scrcpy. It is not part of the Android application or its Gradle modules.
 
 Modules are introduced only when they have a concrete responsibility and testable behavior. This list is a boundary plan, not a requirement to create empty modules up front.
 
 ## Development rules
 
-- Kotlin-first; avoid legacy DSLs and unnecessary compatibility layers.
+- Kotlin-first for the Android Agent; keep desktop technology isolated in `desktop/`.
 - No arbitrary shell execution exposed to scripts, remote callers, or general task payloads.
 - Permission checks happen on-device immediately before privileged operations.
 - Every task has an explicit state, bounded execution time, and observable result.
@@ -50,6 +51,14 @@ The `capability` module is platform-neutral at its public boundary:
 - Duplicate capability IDs are rejected; one provider owns one capability ID in a snapshot.
 
 `AVAILABLE` means the provider reports its prerequisite state as ready. It is not a blanket authorization to execute arbitrary operations. Every privileged operation must still re-check its own permission and parameters at execution time.
+
+## Desktop ADB and scrcpy direction
+
+The desktop controller owns the host computer's ADB executable, USB/Wireless debugging connections, device inventory, and optional scrcpy processes. ADB is a desktop-to-device transport/bootstrap channel, not an Android app dependency. scrcpy is an optional desktop-side screen mirror/control process bound to an explicitly selected device serial.
+
+The reusable ADB/scrcpy research from the historical GameWxQRlogin desktop prototype has been recorded in [Desktop ADB Bridge](docs/desktop-adb-bridge.md). This is an architecture and migration record, not a claim that the desktop controller has already been implemented in this repository.
+
+Wireless ADB pairing and connection use separate Android-displayed endpoints. Remote access may use a private VPN or authenticated tunnel, but raw ADB TCP ports must never be exposed directly to the public Internet. ADB-assisted Accessibility enablement is a separate, explicitly authorized operation and is not yet implemented.
 
 ## Accessibility setup
 
