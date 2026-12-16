@@ -59,8 +59,6 @@ class AndroidTaskActionExecutor(
                 is TapTextAction -> tapText(action, timeoutMs, control)
                 is FinishAction -> TaskActionResult.failure("finish_action_managed_by_runtime")
             }
-        } catch (_: OcrProviderException) {
-            TaskActionResult.failure("ocr_recognition_failed")
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
             TaskActionResult.failure(if (control.isCancellationRequested()) "task_cancelled" else "action_interrupted")
@@ -141,7 +139,7 @@ class AndroidTaskActionExecutor(
             is AwaitOutcome.Completed -> ocrOutcome.value
             AwaitOutcome.Cancelled -> return TaskActionResult.failure("task_cancelled")
             AwaitOutcome.TimedOut -> return TaskActionResult.failure("step_timeout")
-            AwaitOutcome.Failed -> return TaskActionResult.failure("ocr_provider_exception")
+            is AwaitOutcome.Failed -> return TaskActionResult.failure(ocrOutcome.reasonCode)
         }
         val matches = TextMatcher.find(ocr.observations, action.text, action.minimumConfidence)
         if (matches.isEmpty()) return TaskActionResult.failure("text_not_found")
