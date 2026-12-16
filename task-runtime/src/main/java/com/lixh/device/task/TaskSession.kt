@@ -25,16 +25,20 @@ class TaskSession(
     @Synchronized
     fun start(
         script: TaskScript,
-        onEvent: (TaskStepEvent) -> Unit = {}
+        onEvent: (TaskStepEvent) -> Unit = {},
+        maxRuntimeMs: Long? = null
     ): CompletableFuture<TaskExecutionResult> {
         check(state == TaskSessionState.CREATED) { "Task session can only be started once." }
+        require(maxRuntimeMs == null || maxRuntimeMs in 1_000L..1_800_000L) {
+            "Task runtime limit is outside the permitted range."
+        }
         state = TaskSessionState.RUNNING
         val resultFuture = CompletableFuture<TaskExecutionResult>()
 
         try {
             worker.execute {
                 val result = try {
-                    TaskExecutionEngine(actionExecutor).run(script, control, onEvent)
+                    TaskExecutionEngine(actionExecutor).run(script, control, onEvent, maxRuntimeMs)
                 } catch (_: Exception) {
                     TaskExecutionResult(TaskState.FAILED, "task_session_exception", 0)
                 } finally {
