@@ -70,7 +70,7 @@ class TaskSessionCoordinatorTest {
             clock = { now }
         )
         coordinator.receive(validOffer())
-        now = now.plusSeconds(61)
+        now = now.plusSeconds(3_601)
 
         val result = coordinator.acceptAndStart("task-001")
 
