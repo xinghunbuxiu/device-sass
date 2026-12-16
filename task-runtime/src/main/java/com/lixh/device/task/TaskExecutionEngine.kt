@@ -94,6 +94,13 @@ class TaskExecutionEngine(
         control: TaskRunControl = TaskRunControl(),
         onEvent: (TaskStepEvent) -> Unit = {}
     ): TaskExecutionResult {
+        val emit: (TaskStepEvent) -> Unit = { event ->
+            try {
+                onEvent(event)
+            } catch (_: Exception) {
+                // Observability must not alter task execution semantics.
+            }
+        }
         var completedSteps = 0
         for (step in script.steps) {
             if (control.isCancellationRequested()) {
@@ -118,7 +125,7 @@ class TaskExecutionEngine(
 
             while (attempt <= step.retryLimit && !stepSucceeded) {
                 if (control.isCancellationRequested()) {
-                    onEvent(
+                    emit(
                         TaskStepEvent(
                             stepId = step.id,
                             attempt = attempt + 1,
@@ -134,7 +141,7 @@ class TaskExecutionEngine(
                 }
 
                 attempt += 1
-                onEvent(TaskStepEvent(step.id, attempt, TaskStepEventType.STARTED))
+                emit(TaskStepEvent(step.id, attempt, TaskStepEventType.STARTED))
 
                 val startedAt = clock.nowMillis()
                 val actionResult = try {
@@ -154,7 +161,7 @@ class TaskExecutionEngine(
                 if (effectiveResult.succeeded) {
                     stepSucceeded = true
                     completedSteps += 1
-                    onEvent(
+                    emit(
                         TaskStepEvent(
                             step.id,
                             attempt,
@@ -164,7 +171,7 @@ class TaskExecutionEngine(
                         )
                     )
                 } else if (control.isCancellationRequested()) {
-                    onEvent(
+                    emit(
                         TaskStepEvent(
                             step.id,
                             attempt,
@@ -178,7 +185,7 @@ class TaskExecutionEngine(
                         completedSteps
                     )
                 } else if (attempt <= step.retryLimit) {
-                    onEvent(
+                    emit(
                         TaskStepEvent(
                             step.id,
                             attempt,
@@ -188,7 +195,7 @@ class TaskExecutionEngine(
                         )
                     )
                 } else {
-                    onEvent(
+                    emit(
                         TaskStepEvent(
                             step.id,
                             attempt,

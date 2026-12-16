@@ -169,6 +169,27 @@ class TaskExecutionEngineTest {
         assertTrue(control.isCancellationRequested())
     }
 
+
+    @Test
+    fun eventSinkFailureDoesNotInterruptTaskExecution() {
+        var executed = 0
+        val result = TaskExecutionEngine(
+            TaskActionExecutor { _, _, _ ->
+                executed += 1
+                TaskActionResult.success()
+            }
+        ).run(
+            script(
+                TaskStep("capture", CaptureScreenAction),
+                TaskStep("finish", FinishAction())
+            ),
+            onEvent = { error("event sink unavailable") }
+        )
+
+        assertEquals(TaskState.SUCCEEDED, result.state)
+        assertEquals(1, executed)
+    }
+
     private fun script(vararg steps: TaskStep) =
         TaskScript(1, "engine-test", 1, steps.toList())
 }
