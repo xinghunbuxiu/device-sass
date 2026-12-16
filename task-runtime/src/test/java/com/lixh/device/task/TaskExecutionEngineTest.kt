@@ -190,6 +190,62 @@ class TaskExecutionEngineTest {
         assertEquals(1, executed)
     }
 
+    @Test
+    fun capsEachActionTimeoutToRemainingTaskRuntime() {
+        var now = 100L
+        val receivedTimeouts = mutableListOf<Long>()
+        var calls = 0
+        val result = TaskExecutionEngine(
+            executor = TaskActionExecutor { _, timeoutMs, _ ->
+                receivedTimeouts += timeoutMs
+                calls += 1
+                if (calls == 1) now += 400
+                TaskActionResult.success()
+            },
+            clock = TaskMonotonicClock { now }
+        ).run(
+            script(
+                TaskStep("first", CaptureScreenAction, timeoutMs = 800),
+                TaskStep("second", CaptureScreenAction, timeoutMs = 800),
+                TaskStep("finish", FinishAction())
+            ),
+            maxRuntimeMs = 1_000
+        )
+
+        assertEquals(TaskState.SUCCEEDED, result.state)
+        assertEquals(listOf(800L, 600L), receivedTimeouts)
+    }
+
+    @Test
+    fun expiresTaskWhenAnActionConsumesTheOverallRuntimeBudget() {
+        var now = 100L
+        val result = TaskExecutionEngine(
+            executor = TaskActionExecutor { _, _, _ ->
+                now += 1_001
+                TaskActionResult.success()
+            },
+            clock = TaskMonotonicClock { now }
+        ).run(
+            script(
+                TaskStep("slow", CaptureScreenAction, timeoutMs = 5_000),
+                TaskStep("finish", FinishAction())
+            ),
+            maxRuntimeMs = 1_000
+        )
+
+        assertEquals(TaskState.EXPIRED, result.state)
+        assertEquals("task_runtime_exceeded", result.resultCode)
+        assertEquals(0, result.completedStepCount)
+    }
+
+    @Test
+    fun rejectsInvalidOverallRuntimeBudget() {
+        val engine = TaskExecutionEngine(TaskActionExecutor { _, _, _ -> TaskActionResult.success() })
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            engine.run(script(TaskStep("finish", FinishAction())), maxRuntimeMs = 999)
+        }
+    }
+
     private fun script(vararg steps: TaskStep) =
         TaskScript(1, "engine-test", 1, steps.toList())
 }
