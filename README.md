@@ -22,11 +22,11 @@ The PWA is an editor and control surface, not an execution host. A browser canno
 - app: Android application composition, onboarding, and user-facing status.
 - device-core: device metadata and platform abstractions.
 - capability: capability contracts and registry.
-- accessibility: Accessibility capability adapter and, in a later milestone, controlled UI actions.
+- accessibility: user-enabled screenshot capture and constrained point-tap gesture adapter; no window-tree scraping or arbitrary gestures.
 - shizuku: optional Shizuku capability adapter; never a core runtime dependency.
-- task-runtime: versioned script/action contracts and task-state transition rules; the local interpreter is not implemented yet.
+- task-runtime: versioned script/action contracts, strict JSON codec, lifecycle transitions, local interpreter, cancellation, retries, and step events.
 - vision: screenshot frame ownership, capture-time display geometry, and metadata.
-- ocr: on-device text recognition providers, frame-relative text observations, and screenshot-to-display coordinate mapping.
+- ocr: on-device text recognition providers, frame-relative text observations, and screenshot-to-display coordinate mapping.\n- automation: Android task-action adapter that owns a per-task frame, performs bounded capture/OCR/tap operations, and rejects ambiguous text matches.
 - device-transport (planned): authenticated device-initiated connection, task delivery, heartbeat, acknowledgements, and result streaming.
 - pwa/ (planned, separate application): script authoring, device inventory, task dispatch, live execution view, and artifact review.
 - execution-log (planned): structured, privacy-aware execution records.
@@ -57,8 +57,8 @@ The intended interaction loop is:
 - Screen capture must use an Android-supported, user-approved capture path (initially use the user-enabled Accessibility screenshot API on Android 11+; MediaProjection remains a separate option for cases that need it).
 - OCR converts image regions into text observations with confidence, language codes, and pixel bounding boxes in the source-frame coordinate space. The initial ML Kit Latin and Chinese models are bundled for on-device recognition; this provider does not upload screenshots or OCR text.
 - OCR bounds use pixels in the returned screenshot bitmap. Capture metadata records the display's physical pixel dimensions and rotation at capture time. The mapper scales screenshot pixel centers into the current display pixel coordinate space; the screenshot is already oriented as displayed, so rotation must not be applied a second time.
-- Accessibility semantics should be preferred when a stable node/action is available; OCR coordinates are a fallback for interfaces without usable semantics.
-- Every action must be followed by an observable verification condition where practical. A tap being dispatched is not proof that the intended UI state changed.
+- The current adapter uses exact normalized OCR text matches; taps require exactly one match above the configured confidence threshold. Accessibility semantics are not yet implemented.
+- ASSERT_TEXT always captures a fresh frame before OCR. A tap being dispatched is not proof that the intended UI state changed; follow it with ASSERT_TEXT.
 - Images and OCR text can contain private information. Capture, retention, upload, redaction, and user visibility must be explicit policies.
 
 The initial OCR engine is bundled Google ML Kit (Latin and Chinese). Accuracy and latency still require measurement on a representative real-device/app corpus; recognition remains on-device.
@@ -92,7 +92,7 @@ Implemented:
 - Bundled ML Kit Latin and Chinese OCR providers; the app currently exposes a Chinese OCR action for the latest captured frame.
 - Accessibility service registration and read-only enabled-state inspection.
 - Shizuku optional capability inspection and explicit permission request flow.
-- CI build, unit tests, and debug APK artifact upload.
+- CI build, unit tests, and debug APK artifact upload.\n- Android task-action adapter for WAIT, CAPTURE_SCREEN, FIND_TEXT, TAP_TEXT, and fresh-frame ASSERT_TEXT; per-task screenshot ownership and bounded async waits.
 
 Not implemented yet:
 - PWA script editor and task transport; task-runtime now contains versioned script validation, strict JSON encode/decode, lifecycle transitions, and a local execution engine with bounded retries, cooperative cancellation, step events, and executor timeout contracts. Android action providers and end-to-end integration remain unimplemented.
@@ -100,7 +100,7 @@ Not implemented yet:
 - Task-runtime CAPTURE_SCREEN action integration and streamed screenshot artifact handling.
 - Mapping validation on physical devices with different display sizes, densities, and rotations.
 - OCR accuracy and latency validation on a representative real-device/app corpus.
-- Closed-loop UI automation and result verification.
+- Full closed-loop task integration, runtime scheduling, and result verification on physical devices.
 - PWA control surface and backend task routing.
 
 CI success verifies compilation and unit tests only. It does not replace real-device validation of Android permissions, screen capture, OCR accuracy, or UI automation.
@@ -136,7 +136,7 @@ The app reports whether its own Accessibility service is enabled. To enable it:
 3. Find and enable the Lixh Device service in Android system settings.
 4. Return to the app; the status is refreshed when the activity resumes.
 
-Opening system settings is always an explicit user action. The initial service configuration listens only for window-state-change events; it does not retrieve window content or perform gestures. This is currently a capability-status integration, not an automation feature.
+Opening system settings is always an explicit user action. The service listens only for window-state-change events, does not retrieve window content, and declares gesture capability only for the constrained point-tap adapter. It remains user-enabled in Android settings.
 
 ## Shizuku capability and optional setup
 

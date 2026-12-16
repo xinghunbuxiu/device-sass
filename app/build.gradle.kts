@@ -21,5 +21,6 @@ dependencies {
     implementation(project(":accessibility"))
     implementation(project(":vision"))
     implementation(project(":ocr"))
+    implementation(project(":automation"))
     implementation(project(":shizuku"))
 }

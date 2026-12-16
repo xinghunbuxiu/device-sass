@@ -9,18 +9,31 @@ import org.junit.Test
 class TextMatchTest {
     @Test
     fun normalizedExactMatchIgnoresCaseAndRepeatedWhitespace() {
-        val observation = TextObservation("  Sign   IN ", OcrBoundingBox(0, 0, 20, 10), 0.95f)
-        assertEquals("sign in", normalize(observation.text))
-        assertEquals(normalize("SIGN IN"), normalize(observation.text))
+        val matches = TextMatcher.find(
+            listOf(TextObservation("  Sign   IN ", OcrBoundingBox(0, 0, 20, 10), 0.95f)),
+            "SIGN IN",
+            0.8f
+        )
+        assertEquals(1, matches.size)
     }
 
     @Test
-    fun matchingIsExactRatherThanSubstringOrFuzzy() {
-        val query = normalize("Open")
-        assertTrue(normalize("Open settings") != query)
-        assertTrue(normalize("O pen") != query)
+    fun matchingIsExactAndConfidenceBounded() {
+        val observations = listOf(
+            TextObservation("Open settings", OcrBoundingBox(0, 0, 20, 10), 0.99f),
+            TextObservation("Open", OcrBoundingBox(0, 10, 20, 20), 0.5f),
+            TextObservation("Open", OcrBoundingBox(0, 20, 20, 30), null)
+        )
+        assertTrue(TextMatcher.find(observations, "Open", 0.8f).isEmpty())
+        assertEquals(1, TextMatcher.find(observations, "Open", 0.4f).size)
     }
 
-    private fun normalize(value: String): String =
-        value.trim().replace(Regex("\\s+"), " ").lowercase()
+    @Test
+    fun duplicateExactMatchesRemainAmbiguousForTapCaller() {
+        val observations = listOf(
+            TextObservation("Continue", OcrBoundingBox(0, 0, 20, 10), 0.95f),
+            TextObservation("Continue", OcrBoundingBox(0, 20, 20, 30), 0.96f)
+        )
+        assertEquals(2, TextMatcher.find(observations, "Continue", 0.8f).size)
+    }
 }
