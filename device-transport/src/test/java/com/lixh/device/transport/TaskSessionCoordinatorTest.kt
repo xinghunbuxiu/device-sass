@@ -80,6 +80,57 @@ class TaskSessionCoordinatorTest {
     }
 
     @Test
+    fun expiresAcceptedOfferAfterProcessDelayInsteadOfMarkingItFailed() {
+        var now = Instant.parse("2026-12-16T12:00:00Z")
+        val store = MemoryStore()
+        val inbox = TaskInbox(store) { now }
+        var factoryCalled = false
+        val coordinator = TaskSessionCoordinator(
+            inbox = inbox,
+            offerValidator = TaskOfferValidator("device-001") { now },
+            sessionFactory = {
+                factoryCalled = true
+                TaskSession(TaskActionExecutor { _, _, _ -> TaskActionResult.success() }, directWorker)
+            },
+            clock = { now }
+        )
+        coordinator.receive(validOffer())
+        inbox.accept("task-001")
+        now = now.plusSeconds(3_601)
+
+        val result = coordinator.acceptAndStart("task-001")
+
+        assertTrue(result is CoordinatorStartResult.NotStarted)
+        assertEquals(InboxTaskStatus.EXPIRED, inbox.get("task-001")?.status)
+        assertFalse(factoryCalled)
+    }
+
+    @Test
+    fun failsClosedWhenPersistedOfferNoLongerValidates() {
+        val now = Instant.parse("2026-12-16T12:00:00Z")
+        val store = MemoryStore()
+        val inbox = TaskInbox(store) { now }
+        var factoryCalled = false
+        val coordinator = TaskSessionCoordinator(
+            inbox = inbox,
+            offerValidator = TaskOfferValidator("device-001") { now },
+            sessionFactory = {
+                factoryCalled = true
+                TaskSession(TaskActionExecutor { _, _, _ -> TaskActionResult.success() }, directWorker)
+            },
+            clock = { now }
+        )
+        coordinator.receive(validOffer())
+        store.replacePayload("task-001", "{}")
+
+        val result = coordinator.acceptAndStart("task-001")
+
+        assertTrue(result is CoordinatorStartResult.NotStarted)
+        assertEquals(InboxTaskStatus.FAILED, inbox.get("task-001")?.status)
+        assertFalse(factoryCalled)
+    }
+
+    @Test
     fun recoversStartedTaskAsInterruptedAndNeverReplaysIt() {
         val now = Instant.parse("2026-12-16T12:00:00Z")
         val store = MemoryStore()
@@ -143,6 +194,10 @@ class TaskSessionCoordinatorTest {
 
     private class MemoryStore : TaskInboxStore {
         private val records = linkedMapOf<String, TaskInboxRecord>()
+
+        fun replacePayload(taskId: String, payload: String) {
+            records[taskId] = records.getValue(taskId).copy(payloadJson = payload)
+        }
 
         override fun insertIfAbsent(record: TaskInboxRecord): Pair<TaskInboxRecord, Boolean> {
             val existing = records[record.taskId]
