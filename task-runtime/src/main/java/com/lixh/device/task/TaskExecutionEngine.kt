@@ -82,8 +82,8 @@ data class TaskExecutionResult(
 }
 
 /**
- * Executes a validated script locally. The caller is responsible for moving the
- * task through CREATED/VALIDATED/QUEUED/DELIVERED/ACCEPTED before invoking run().
+ * Executes a validated script locally. This engine owns only execution semantics;
+ * validation and remote transport lifecycle are coordinated by their respective layers.
  */
 class TaskExecutionEngine(
     private val executor: TaskActionExecutor,
