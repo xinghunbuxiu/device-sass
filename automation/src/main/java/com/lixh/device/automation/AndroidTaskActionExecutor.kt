@@ -235,7 +235,7 @@ class AndroidTaskActionExecutor(
             }
             if (latch.await(remaining.coerceAtMost(POLL_INTERVAL_MS), TimeUnit.MILLISECONDS)) break
         }
-        return outcome.get() ?: AwaitOutcome.Failed
+        return outcome.get() ?: AwaitOutcome.Failed("callback_result_missing")
     }
 
     @Synchronized
