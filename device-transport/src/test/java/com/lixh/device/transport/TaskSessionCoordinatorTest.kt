@@ -95,7 +95,7 @@ class TaskSessionCoordinatorTest {
             clock = { now }
         )
         coordinator.receive(validOffer())
-        inbox.accept("task-001")
+        inbox.accept(validatedOffer(now))
         now = now.plusSeconds(3_601)
 
         val result = coordinator.acceptAndStart("task-001")
@@ -188,6 +188,10 @@ class TaskSessionCoordinatorTest {
         assertEquals(1, actionCalls)
         assertEquals(InboxTaskStatus.SUCCEEDED, inbox.get("task-001")?.status)
     }
+
+    private fun validatedOffer(now: Instant) =
+        TaskOfferValidator("device-001") { now }
+            .validate(JsonParser.parseString(validOffer()).asJsonObject)
 
     private fun validOffer() =
         """{"taskId":"task-001","deviceId":"device-001","expiresAt":"2026-12-16T13:00:00Z","maxRuntimeMs":60000,"script":{"schemaVersion":1,"scriptId":"coordinator-test","version":1,"steps":[{"id":"capture","action":"capture_screen"},{"id":"finish","action":"finish","resultCode":"done"}]}}"""
