@@ -72,7 +72,7 @@ class TaskSessionCoordinator(
         }
         if (!offer.expiresAt.isAfter(clock())) {
             val expired = if (stored.status == InboxTaskStatus.RECEIVED) {
-                inbox.accept(taskId, offer.expiresAt)
+                inbox.accept(offer)
             } else {
                 inbox.markAcceptedExpired(taskId)
             }
