@@ -144,22 +144,6 @@ class TaskExecutionEngine(
                 }
                 val elapsed = (clock.nowMillis() - startedAt).coerceAtLeast(0)
 
-                if (control.isCancellationRequested()) {
-                    onEvent(
-                        TaskStepEvent(
-                            step.id,
-                            attempt,
-                            TaskStepEventType.CANCELLED,
-                            "task_cancelled"
-                        )
-                    )
-                    return TaskExecutionResult(
-                        TaskState.CANCELLED,
-                        "task_cancelled",
-                        completedSteps
-                    )
-                }
-
                 val effectiveResult = if (elapsed > step.timeoutMs) {
                     TaskActionResult.failure("step_timeout")
                 } else {
@@ -178,6 +162,20 @@ class TaskExecutionEngine(
                             effectiveResult.resultCode,
                             effectiveResult.detail
                         )
+                    )
+                } else if (control.isCancellationRequested()) {
+                    onEvent(
+                        TaskStepEvent(
+                            step.id,
+                            attempt,
+                            TaskStepEventType.CANCELLED,
+                            "task_cancelled"
+                        )
+                    )
+                    return TaskExecutionResult(
+                        TaskState.CANCELLED,
+                        "task_cancelled",
+                        completedSteps
                     )
                 } else if (attempt <= step.retryLimit) {
                     onEvent(
