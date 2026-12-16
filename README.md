@@ -56,7 +56,7 @@ The `capability` module is platform-neutral at its public boundary:
 
 The desktop controller owns the host computer's ADB executable, USB/Wireless debugging connections, device inventory, and optional scrcpy processes. ADB is a desktop-to-device transport/bootstrap channel, not an Android app dependency. scrcpy is an optional desktop-side screen mirror/control process bound to an explicitly selected device serial.
 
-The reusable ADB/scrcpy research from the historical GameWxQRlogin desktop prototype has been recorded in [Desktop ADB Bridge](docs/desktop-adb-bridge.md). This is an architecture and migration record, not a claim that the desktop controller has already been implemented in this repository.
+Reusable host-side ADB and scrcpy primitives from the historical GameWxQRlogin prototype have been migrated into [desktop/adb-bridge](desktop/adb-bridge/) as a standalone Rust library. It covers ADB discovery, wireless pair/connect/disconnect, endpoint and serial validation, bounded process execution, and per-device scrcpy process management. The desktop UI is not yet implemented or connected to this library. See [Desktop ADB Bridge](docs/desktop-adb-bridge.md) for boundaries and migration status.
 
 Wireless ADB pairing and connection use separate Android-displayed endpoints. Remote access may use a private VPN or authenticated tunnel, but raw ADB TCP ports must never be exposed directly to the public Internet. ADB-assisted Accessibility enablement is a separate, explicitly authorized operation and is not yet implemented.
 
