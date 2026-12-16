@@ -73,8 +73,15 @@ class TaskInbox(
         return if (inserted) InboxReceiveResult.Stored(stored) else InboxReceiveResult.Duplicate(stored)
     }
 
-    fun accept(taskId: String): TaskInboxRecord =
-        transition(taskId, InboxTaskStatus.RECEIVED, InboxTaskStatus.ACCEPTED)
+    fun accept(taskId: String, expiresAt: Instant? = null): TaskInboxRecord {
+        if (expiresAt != null && !expiresAt.isAfter(clock())) {
+            return transition(taskId, InboxTaskStatus.RECEIVED, InboxTaskStatus.EXPIRED)
+        }
+        return transition(taskId, InboxTaskStatus.RECEIVED, InboxTaskStatus.ACCEPTED)
+    }
+
+    fun markAcceptedFailure(taskId: String): TaskInboxRecord =
+        transition(taskId, InboxTaskStatus.ACCEPTED, InboxTaskStatus.FAILED)
 
     fun markStarted(taskId: String): TaskInboxRecord =
         transition(taskId, InboxTaskStatus.ACCEPTED, InboxTaskStatus.STARTED)
