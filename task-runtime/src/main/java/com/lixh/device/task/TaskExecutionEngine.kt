@@ -92,8 +92,16 @@ class TaskExecutionEngine(
     fun run(
         script: TaskScript,
         control: TaskRunControl = TaskRunControl(),
-        onEvent: (TaskStepEvent) -> Unit = {}
+        onEvent: (TaskStepEvent) -> Unit = {},
+        maxRuntimeMs: Long? = null
     ): TaskExecutionResult {
+        require(maxRuntimeMs == null || maxRuntimeMs in 1_000L..1_800_000L) {
+            "Task runtime limit is outside the permitted range."
+        }
+        val taskStartedAt = clock.nowMillis()
+        fun remainingRuntimeMs(): Long? = maxRuntimeMs?.let {
+            (it - (clock.nowMillis() - taskStartedAt).coerceAtLeast(0)).coerceAtLeast(0)
+        }
         val emit: (TaskStepEvent) -> Unit = { event ->
             try {
                 onEvent(event)
@@ -111,6 +119,14 @@ class TaskExecutionEngine(
                 )
             }
 
+            if (remainingRuntimeMs() == 0L) {
+                return TaskExecutionResult(
+                    state = TaskState.EXPIRED,
+                    resultCode = "task_runtime_exceeded",
+                    completedStepCount = completedSteps
+                )
+            }
+
             if (step.action is FinishAction) {
                 return TaskExecutionResult(
                     state = TaskState.SUCCEEDED,
@@ -124,6 +140,15 @@ class TaskExecutionEngine(
             var lastResultCode = "action_failed"
 
             while (attempt <= step.retryLimit && !stepSucceeded) {
+                val remainingBeforeAttempt = remainingRuntimeMs()
+                if (remainingBeforeAttempt == 0L) {
+                    return TaskExecutionResult(
+                        state = TaskState.EXPIRED,
+                        resultCode = "task_runtime_exceeded",
+                        completedStepCount = completedSteps,
+                        failedStepId = step.id
+                    )
+                }
                 if (control.isCancellationRequested()) {
                     emit(
                         TaskStepEvent(
@@ -144,17 +169,42 @@ class TaskExecutionEngine(
                 emit(TaskStepEvent(step.id, attempt, TaskStepEventType.STARTED))
 
                 val startedAt = clock.nowMillis()
+                val effectiveTimeoutMs = remainingBeforeAttempt?.let { minOf(step.timeoutMs, it) }
+                    ?: step.timeoutMs
                 val actionResult = try {
-                    executor.execute(step.action, step.timeoutMs, control)
+                    executor.execute(step.action, effectiveTimeoutMs, control)
                 } catch (_: Exception) {
                     TaskActionResult.failure("action_provider_exception")
                 }
                 val elapsed = (clock.nowMillis() - startedAt).coerceAtLeast(0)
 
-                val effectiveResult = if (elapsed > step.timeoutMs) {
-                    TaskActionResult.failure("step_timeout")
+                val runtimeAfterAttempt = remainingRuntimeMs()
+                if (runtimeAfterAttempt == 0L) {
+                    return TaskExecutionResult(
+                        state = TaskState.EXPIRED,
+                        resultCode = "task_runtime_exceeded",
+                        completedStepCount = completedSteps,
+                        failedStepId = step.id
+                    )
+                }
+                val effectiveResult = if (elapsed > effectiveTimeoutMs) {
+                    TaskActionResult.failure(
+                        if (remainingBeforeAttempt != null && effectiveTimeoutMs < step.timeoutMs) {
+                            "task_runtime_exceeded"
+                        } else {
+                            "step_timeout"
+                        }
+                    )
                 } else {
                     actionResult
+                }
+                if (effectiveResult.resultCode == "task_runtime_exceeded") {
+                    return TaskExecutionResult(
+                        state = TaskState.EXPIRED,
+                        resultCode = "task_runtime_exceeded",
+                        completedStepCount = completedSteps,
+                        failedStepId = step.id
+                    )
                 }
 
                 lastResultCode = effectiveResult.resultCode
