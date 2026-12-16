@@ -9,9 +9,11 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.lixh.device.accessibility.AccessibilityCapabilityProvider
+import com.lixh.device.accessibility.AccessibilityScreenCaptureProvider
 import com.lixh.device.capability.CapabilityId
 import com.lixh.device.capability.CapabilityRegistry
 import com.lixh.device.capability.CapabilityState
@@ -20,12 +22,18 @@ import com.lixh.device.shizuku.ShizukuCapabilityProvider
 import com.lixh.device.shizuku.ShizukuEventMonitor
 import com.lixh.device.shizuku.ShizukuPermissionController
 import com.lixh.device.shizuku.ShizukuPermissionRequestResult
+import com.lixh.device.vision.ScreenCaptureResult
+import com.lixh.device.vision.ScreenFrame
 
 class MainActivity : Activity() {
     private lateinit var deviceStatus: TextView
     private lateinit var accessibilityStatus: TextView
     private lateinit var shizukuStatus: TextView
     private lateinit var shizukuFeedback: TextView
+    private lateinit var captureFeedback: TextView
+    private lateinit var screenshotPreview: ImageView
+    private var displayedFrame: ScreenFrame? = null
+    private val screenCaptureProvider = AccessibilityScreenCaptureProvider()
 
     private val shizukuPermissionController = ShizukuPermissionController()
     private val shizukuEventMonitor = ShizukuEventMonitor()
@@ -37,12 +45,22 @@ class MainActivity : Activity() {
         accessibilityStatus = TextView(this).apply { textSize = 16f }
         shizukuStatus = TextView(this).apply { textSize = 16f }
         shizukuFeedback = TextView(this).apply { textSize = 14f }
+        captureFeedback = TextView(this).apply { textSize = 14f }
+        screenshotPreview = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            adjustViewBounds = true
+        }
 
         val accessibilitySettingsButton = Button(this).apply {
             text = "Open Accessibility Settings"
             setOnClickListener {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
+        }
+
+        val captureScreenButton = Button(this).apply {
+            text = "Capture Screen"
+            setOnClickListener { captureScreen() }
         }
 
         val shizukuPermissionButton = Button(this).apply {
@@ -75,6 +93,9 @@ class MainActivity : Activity() {
                 buttonLayoutParams()
             )
             addView(shizukuFeedback)
+            addView(captureScreenButton, buttonLayoutParams())
+            addView(captureFeedback)
+            addView(screenshotPreview, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(320)))
         }
 
         setContentView(content)
@@ -114,7 +135,29 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         shizukuEventMonitor.unregisterPermissionResultListener()
+        displayedFrame?.close()
+        displayedFrame = null
         super.onDestroy()
+    }
+
+    private fun captureScreen() {
+        captureFeedback.text = "Capturing the default display..."
+        screenCaptureProvider.capture { result ->
+            runOnUiThread {
+                when (result) {
+                    is ScreenCaptureResult.Success -> {
+                        if (isFinishing || isDestroyed) result.frame.close() else {
+                            displayedFrame?.close()
+                            displayedFrame = result.frame
+                            screenshotPreview.setImageBitmap(result.frame.bitmap)
+                            val m = result.frame.metadata
+                            captureFeedback.text = "Captured ${m.width} × ${m.height}, rotation ${m.rotationDegrees}°."
+                        }
+                    }
+                    is ScreenCaptureResult.Failure -> captureFeedback.text = "Screen capture unavailable: ${result.reasonCode}"
+                }
+            }
+        }
     }
 
     private fun requestShizukuPermission() {

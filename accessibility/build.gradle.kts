@@ -13,5 +13,6 @@ android {
 
 dependencies {
     implementation(project(":capability"))
+    implementation(project(":vision"))
     testImplementation("junit:junit:4.13.2")
 }

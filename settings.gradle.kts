@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "LixhDevice"
-include(":app", ":device-core", ":capability", ":accessibility", ":shizuku", ":task-runtime")
+include(":app", ":device-core", ":capability", ":accessibility", ":shizuku", ":task-runtime", ":vision")
