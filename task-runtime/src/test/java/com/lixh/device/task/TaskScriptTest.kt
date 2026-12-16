@@ -108,4 +108,9 @@ class TaskStateTransitionsTest {
     fun permitsCancellationBeforeExecution() {
         assertTrue(TaskStateTransitions.canTransition(TaskState.QUEUED, TaskState.CANCELLED))
     }
+
+    @Test
+    fun permitsFailureBeforeExecutionStarts() {
+        assertTrue(TaskStateTransitions.canTransition(TaskState.DELIVERED, TaskState.FAILED))
+    }
 }
