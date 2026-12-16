@@ -100,7 +100,7 @@ Implemented:
 - Android task-action adapter for WAIT, CAPTURE_SCREEN, FIND_TEXT, TAP_TEXT, and fresh-frame ASSERT_TEXT; per-task screenshot ownership and bounded asynchronous waits.
 - Local TaskSession with single-use execution, cooperative cancellation, terminal result mapping, and deterministic adapter cleanup.
 - App-level local capture task entry point with step-event feedback and cancellation.
-- CI build, module unit tests, and debug APK artifact upload. Android CI run #114 (commit `4b9bcbf`) passed. The device-transport module includes SQLite persistence tests and TaskSessionCoordinator lifecycle tests. CI run #143 is validating the latest expiry-boundary test fix.
+- CI build, module unit tests, and debug APK artifact upload. Android CI run #114 (commit `4b9bcbf`) passed. The device-transport module includes SQLite persistence tests and TaskSessionCoordinator lifecycle tests. The latest expiry and persisted-payload validation changes are being checked by CI.
 
 Not implemented yet:
 - PWA script editor and live remote task transport; only the protocol envelope/codec exists in device-transport.
