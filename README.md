@@ -28,7 +28,7 @@ The PWA is an editor and control surface, not an execution host. A browser canno
 - vision: screenshot frame ownership, capture-time display geometry, and metadata.
 - ocr: on-device text recognition providers, frame-relative text observations, and screenshot-to-display coordinate mapping.
 - automation: Android task-action adapter that owns a per-task frame, performs bounded capture/OCR/tap operations, and rejects ambiguous text matches.
-- device-transport: typed protocol-v1 message envelope, strict JSON codec, task-offer validation, and SQLite-backed durable task inbox with duplicate-ID protection and interrupted-task recovery. Authenticated connection, enrollment, durable outbox, and task coordination remain planned.
+- device-transport: typed protocol-v1 message envelope, strict JSON codec, task-offer validation, SQLite-backed durable task inbox, and TaskSessionCoordinator for expiry-aware acceptance, single-start execution, cancellation, terminal persistence, and interrupted-task recovery. Authenticated connection, enrollment, and durable event outbox remain planned.
 - pwa/ (planned, separate application): script authoring, device inventory, task dispatch, live execution view, and artifact review.
 - execution-log (planned): structured, privacy-aware execution records.
 - app-adapter (planned): target-app identification and app-specific selectors/workflows.
@@ -100,11 +100,11 @@ Implemented:
 - Android task-action adapter for WAIT, CAPTURE_SCREEN, FIND_TEXT, TAP_TEXT, and fresh-frame ASSERT_TEXT; per-task screenshot ownership and bounded asynchronous waits.
 - Local TaskSession with single-use execution, cooperative cancellation, terminal result mapping, and deterministic adapter cleanup.
 - App-level local capture task entry point with step-event feedback and cancellation.
-- CI build, module unit tests, and debug APK artifact upload. Android CI run #114 (commit `4b9bcbf`) passed. The new device-transport module is covered by the current CI run; its result is pending.
+- CI build, module unit tests, and debug APK artifact upload. Android CI run #114 (commit `4b9bcbf`) passed. The device-transport module includes SQLite persistence tests and TaskSessionCoordinator lifecycle tests. CI run #143 is validating the latest expiry-boundary test fix.
 
 Not implemented yet:
 - PWA script editor and live remote task transport; only the protocol envelope/codec exists in device-transport.
-- Device enrollment/identity, authenticated connection, live task delivery, durable outbox acknowledgements, heartbeat, and result streaming. The inbox persists validated offers and local state transitions but is not yet connected to a remote channel.
+- Device enrollment/identity, authenticated connection, live task delivery, durable event outbox acknowledgements, heartbeat, and result streaming. TaskSessionCoordinator currently connects validated JSON offers to the durable inbox and local TaskSession, but is not wired into Android App startup or a remote channel.
 - Streamed screenshot artifact handling and remote result delivery.
 - Mapping validation on physical devices with different display sizes, densities, and rotations.
 - OCR accuracy and latency validation on a representative real-device/app corpus.
