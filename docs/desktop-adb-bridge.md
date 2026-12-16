@@ -27,17 +27,17 @@ Shizuku remains a separate optional on-device capability provider. It is not a r
 
 | Capability | Historical implementation | Lixh migration status |
 |---|---|---|
-| Locate ADB executable | SDK environment variables and PATH | Design captured; desktop implementation pending |
-| Read ADB version and `devices -l` | Typed Rust command and parsed device snapshot | Design captured; desktop implementation pending |
-| USB device discovery | ADB device inventory | Design captured; desktop implementation pending |
-| Wireless pairing | `adb pair host:port code` | Design captured; desktop implementation pending |
-| Wireless connection | `adb connect host:port` | Design captured; desktop implementation pending |
-| Wireless disconnection | `adb disconnect host:port` | Design captured; desktop implementation pending |
-| Endpoint validation | IPv4/hostname and bracketed IPv6; valid port required | Design captured; desktop implementation pending |
-| Pairing-code handling | Numeric validation; redact code from error text; do not persist | Design captured; desktop implementation pending |
+| Locate ADB executable | SDK environment variables and PATH | Implemented in `desktop/adb-bridge`; host integration pending |
+| Read ADB version and `devices -l` | Typed Rust command and parsed device snapshot | Implemented in `desktop/adb-bridge`; host integration pending |
+| USB device discovery | ADB device inventory | Implemented in `desktop/adb-bridge`; host integration pending |
+| Wireless pairing | `adb pair host:port code` | Implemented in `desktop/adb-bridge`; host integration pending |
+| Wireless connection | `adb connect host:port` | Implemented in `desktop/adb-bridge`; host integration pending |
+| Wireless disconnection | `adb disconnect host:port` | Implemented in `desktop/adb-bridge`; host integration pending |
+| Endpoint validation | IPv4/hostname and bracketed IPv6; valid port required | Implemented in `desktop/adb-bridge`; host integration pending |
+| Pairing-code handling | Numeric validation; redact code from error text; do not persist | Implemented in `desktop/adb-bridge`; host integration pending |
 | Device details | Model, Android version, display resolution, foreground activity | Re-evaluate per Lixh desktop use case |
-| scrcpy launch/stop | One child process per ADB serial | Design captured; desktop implementation pending |
-| scrcpy lifecycle sync | Poll process status every 2.5 seconds; detect user-closed window and process exit | Design captured; desktop implementation pending |
+| scrcpy launch/stop | One child process per ADB serial | Implemented in `desktop/adb-bridge`; host integration pending |
+| scrcpy lifecycle sync | Poll process status every 2.5 seconds; detect user-closed window and process exit | Implemented in `desktop/adb-bridge`; host integration pending |
 | Arbitrary shell | Not exposed to UI or remote payloads | Explicitly prohibited |
 
 The historical UI also contained game-specific operations. Those are not part of this migration.
@@ -148,4 +148,4 @@ Suggested desktop responsibilities:
 
 ## Validation status
 
-The reusable ADB/scrcpy host primitives now exist in `desktop/adb-bridge`, with focused Rust unit tests and a dedicated GitHub Actions workflow. The desktop UI has not yet been created or wired to this library. CI result for the migration commit is pending at the time of this edit. No real-phone wireless pairing, scrcpy process, or remote-tunnel acceptance is claimed. ADB-assisted Accessibility enablement remains a design-only item.
+The reusable ADB/scrcpy host primitives exist in `desktop/adb-bridge`: ADB discovery, version/device inventory, wireless pair/connect/disconnect, endpoint and serial validation, bounded process execution, and per-serial scrcpy process ownership. Rust unit tests and a dedicated GitHub Actions workflow are present. The library is not yet wired into a desktop UI or packaged host application. CI for the Android app passed in run #114; this is separate from the Rust bridge workflow and does not validate the desktop library. No real-phone wireless pairing, scrcpy process acceptance, or cross-network tunnel acceptance is claimed. ADB-assisted Accessibility enablement remains design-only in this repository and must be implemented as a narrow, explicitly user-approved operation, not a general shell interface.
