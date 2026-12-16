@@ -26,13 +26,18 @@ The PWA is an editor and control surface, not an execution host. A browser canno
 - shizuku: optional Shizuku capability adapter; never a core runtime dependency.
 - task-runtime: versioned script/action contracts, strict JSON codec, local session lifecycle, interpreter, cancellation, retries, and step events.
 - vision: screenshot frame ownership, capture-time display geometry, and metadata.
-- ocr: on-device text recognition providers, frame-relative text observations, and screenshot-to-display coordinate mapping.\n- automation: Android task-action adapter that owns a per-task frame, performs bounded capture/OCR/tap operations, and rejects ambiguous text matches.
-- device-transport (planned): authenticated device-initiated connection, task delivery, heartbeat, acknowledgements, and result streaming.
+- ocr: on-device text recognition providers, frame-relative text observations, and screenshot-to-display coordinate mapping.
+- automation: Android task-action adapter that owns a per-task frame, performs bounded capture/OCR/tap operations, and rejects ambiguous text matches.
+- device-transport (protocol defined; implementation planned): authenticated device-initiated connection, task delivery, heartbeat, acknowledgements, and result streaming.
 - pwa/ (planned, separate application): script authoring, device inventory, task dispatch, live execution view, and artifact review.
 - execution-log (planned): structured, privacy-aware execution records.
 - app-adapter (planned): target-app identification and app-specific selectors/workflows.
 
 Modules are introduced only when they have concrete responsibilities and testable behavior. This list is a boundary plan, not a requirement to create empty modules up front.
+
+## Remote task transport
+
+The v1 device/service contract is defined in [the task transport protocol](docs/task-transport-protocol.md). It specifies enrollment, device identity, outbound authenticated connection, durable task acceptance, idempotent delivery, ordered event replay, cancellation, and opt-in screenshot artifacts. The protocol is a design contract; no remote transport implementation is claimed yet.
 
 ## Script and execution model
 
