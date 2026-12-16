@@ -64,7 +64,7 @@ class TaskSessionCoordinator(
             val expired = if (stored.status == InboxTaskStatus.RECEIVED) {
                 inbox.accept(taskId, offer.expiresAt)
             } else {
-                inbox.markAcceptedFailure(taskId)
+                inbox.markAcceptedExpired(taskId)
             }
             notifyObserver(expired)
             return CoordinatorStartResult.NotStarted(expired)
