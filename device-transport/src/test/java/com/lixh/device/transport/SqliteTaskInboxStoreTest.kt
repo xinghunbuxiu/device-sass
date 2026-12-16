@@ -1,6 +1,8 @@
 package com.lixh.device.transport
 
 import android.content.Context
+import com.google.gson.JsonParser
+import com.lixh.device.task.TaskScriptJsonCodec
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -36,7 +38,7 @@ class SqliteTaskInboxStoreTest {
         val firstStore = SqliteTaskInboxStore(context)
         store = firstStore
         val inbox = TaskInbox(firstStore) { now }
-        inbox.receive(recordOffer())
+        inbox.receive(validatedOffer(now))
         inbox.accept("task-001")
         inbox.markStarted("task-001")
         firstStore.close()
@@ -56,7 +58,15 @@ class SqliteTaskInboxStoreTest {
         val now = Instant.parse("2026-12-16T12:00:00Z")
         val db = SqliteTaskInboxStore(context)
         store = db
-        val record = recordOffer(now)
+        val offer = validatedOffer(now)
+        val record = TaskInboxRecord(
+            taskId = offer.taskId,
+            payloadSha256 = offer.payloadSha256,
+            payloadJson = offer.canonicalPayload,
+            status = InboxTaskStatus.RECEIVED,
+            receivedAt = now,
+            updatedAt = now
+        )
         val first = db.insertIfAbsent(record)
         assertEquals(true, first.second)
         db.transition("task-001", InboxTaskStatus.RECEIVED, InboxTaskStatus.ACCEPTED, now)
@@ -66,13 +76,22 @@ class SqliteTaskInboxStoreTest {
         assertNotNull(db.get("task-001"))
     }
 
-    private fun recordOffer(now: Instant = Instant.parse("2026-12-16T12:00:00Z")) =
-        TaskInboxRecord(
+    private fun validatedOffer(now: Instant): ValidatedTaskOffer {
+        val payload = JsonParser.parseString(
+            """{"taskId":"task-001","deviceId":"device-001","expiresAt":"2026-12-16T13:00:00Z","maxRuntimeMs":60000,"script":{"schemaVersion":1,"scriptId":"sqlite-test","version":1,"steps":[{"id":"finish","action":"finish","resultCode":"ok"}]}}"""
+        ).asJsonObject
+        val canonical = payload.toString()
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(canonical.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        return ValidatedTaskOffer(
             taskId = "task-001",
-            payloadSha256 = "a".repeat(64),
-            payloadJson = """{"taskId":"task-001"}""",
-            status = InboxTaskStatus.RECEIVED,
-            receivedAt = now,
-            updatedAt = now
+            deviceId = "device-001",
+            expiresAt = now.plusSeconds(3600),
+            maxRuntimeMs = 60_000L,
+            script = TaskScriptJsonCodec.decode(payload.getAsJsonObject("script").toString()),
+            canonicalPayload = canonical,
+            payloadSha256 = digest
         )
+    }
 }
