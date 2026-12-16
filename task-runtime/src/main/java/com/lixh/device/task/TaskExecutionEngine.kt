@@ -1,0 +1,228 @@
+package com.lixh.device.task
+
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * A cooperative cancellation signal shared by the runtime and action providers.
+ * Providers must check it before and during any operation that can be interrupted.
+ */
+class TaskRunControl {
+    private val cancelled = AtomicBoolean(false)
+
+    fun cancel(): Boolean = cancelled.compareAndSet(false, true)
+
+    fun isCancellationRequested(): Boolean = cancelled.get()
+}
+
+data class TaskActionResult(
+    val succeeded: Boolean,
+    val resultCode: String,
+    val detail: String? = null
+) {
+    init {
+        require(resultCode.isNotBlank() && resultCode.length <= 64) {
+            "Action result code is invalid."
+        }
+        require(detail == null || detail.length <= MAX_ACTION_DETAIL_LENGTH) {
+            "Action detail is too long."
+        }
+    }
+
+    companion object {
+        private const val MAX_ACTION_DETAIL_LENGTH = 512
+
+        fun success(resultCode: String = "ok", detail: String? = null) =
+            TaskActionResult(true, resultCode, detail)
+
+        fun failure(resultCode: String, detail: String? = null) =
+            TaskActionResult(false, resultCode, detail)
+    }
+}
+
+/**
+ * Platform adapters implement this interface. Implementations must enforce timeoutMs
+ * themselves for blocking platform calls and check control cooperatively.
+ */
+fun interface TaskActionExecutor {
+    fun execute(
+        action: TaskAction,
+        timeoutMs: Long,
+        control: TaskRunControl
+    ): TaskActionResult
+}
+
+fun interface TaskMonotonicClock {
+    fun nowMillis(): Long
+}
+
+enum class TaskStepEventType {
+    STARTED,
+    SUCCEEDED,
+    FAILED,
+    RETRYING,
+    CANCELLED
+}
+
+data class TaskStepEvent(
+    val stepId: String,
+    val attempt: Int,
+    val type: TaskStepEventType,
+    val resultCode: String? = null,
+    val detail: String? = null
+)
+
+data class TaskExecutionResult(
+    val state: TaskState,
+    val resultCode: String,
+    val completedStepCount: Int,
+    val failedStepId: String? = null
+) {
+    val succeeded: Boolean
+        get() = state == TaskState.SUCCEEDED
+}
+
+/**
+ * Executes a validated script locally. The caller is responsible for moving the
+ * task through CREATED/VALIDATED/QUEUED/DELIVERED/ACCEPTED before invoking run().
+ */
+class TaskExecutionEngine(
+    private val executor: TaskActionExecutor,
+    private val clock: TaskMonotonicClock = TaskMonotonicClock { System.nanoTime() / NANOS_PER_MILLISECOND }
+) {
+    fun run(
+        script: TaskScript,
+        control: TaskRunControl = TaskRunControl(),
+        onEvent: (TaskStepEvent) -> Unit = {}
+    ): TaskExecutionResult {
+        var completedSteps = 0
+        var state = TaskState.RUNNING
+
+        for (step in script.steps) {
+            if (control.isCancellationRequested()) {
+                return TaskExecutionResult(
+                    state = TaskState.CANCELLED,
+                    resultCode = "task_cancelled",
+                    completedStepCount = completedSteps
+                )
+            }
+
+            if (step.action is FinishAction) {
+                return TaskExecutionResult(
+                    state = TaskState.SUCCEEDED,
+                    resultCode = step.action.resultCode,
+                    completedStepCount = completedSteps
+                )
+            }
+
+            var attempt = 0
+            var stepSucceeded = false
+            var lastResultCode = "action_failed"
+
+            while (attempt <= step.retryLimit && !stepSucceeded) {
+                if (control.isCancellationRequested()) {
+                    onEvent(
+                        TaskStepEvent(
+                            stepId = step.id,
+                            attempt = attempt + 1,
+                            type = TaskStepEventType.CANCELLED,
+                            resultCode = "task_cancelled"
+                        )
+                    )
+                    return TaskExecutionResult(
+                        state = TaskState.CANCELLED,
+                        resultCode = "task_cancelled",
+                        completedStepCount = completedSteps
+                    )
+                }
+
+                attempt += 1
+                onEvent(TaskStepEvent(step.id, attempt, TaskStepEventType.STARTED))
+
+                val startedAt = clock.nowMillis()
+                val actionResult = try {
+                    executor.execute(step.action, step.timeoutMs, control)
+                } catch (_: Exception) {
+                    TaskActionResult.failure("action_provider_exception")
+                }
+                val elapsed = (clock.nowMillis() - startedAt).coerceAtLeast(0)
+
+                if (control.isCancellationRequested()) {
+                    onEvent(
+                        TaskStepEvent(
+                            step.id,
+                            attempt,
+                            TaskStepEventType.CANCELLED,
+                            "task_cancelled"
+                        )
+                    )
+                    return TaskExecutionResult(
+                        TaskState.CANCELLED,
+                        "task_cancelled",
+                        completedSteps
+                    )
+                }
+
+                val effectiveResult = if (elapsed > step.timeoutMs) {
+                    TaskActionResult.failure("step_timeout")
+                } else {
+                    actionResult
+                }
+
+                lastResultCode = effectiveResult.resultCode
+                if (effectiveResult.succeeded) {
+                    stepSucceeded = true
+                    completedSteps += 1
+                    onEvent(
+                        TaskStepEvent(
+                            step.id,
+                            attempt,
+                            TaskStepEventType.SUCCEEDED,
+                            effectiveResult.resultCode,
+                            effectiveResult.detail
+                        )
+                    )
+                } else if (attempt <= step.retryLimit) {
+                    onEvent(
+                        TaskStepEvent(
+                            step.id,
+                            attempt,
+                            TaskStepEventType.RETRYING,
+                            effectiveResult.resultCode,
+                            effectiveResult.detail
+                        )
+                    )
+                } else {
+                    onEvent(
+                        TaskStepEvent(
+                            step.id,
+                            attempt,
+                            TaskStepEventType.FAILED,
+                            effectiveResult.resultCode,
+                            effectiveResult.detail
+                        )
+                    )
+                }
+            }
+
+            if (!stepSucceeded) {
+                return TaskExecutionResult(
+                    state = TaskState.FAILED,
+                    resultCode = lastResultCode,
+                    completedStepCount = completedSteps,
+                    failedStepId = step.id
+                )
+            }
+        }
+
+        // TaskScript validation requires a final FinishAction, so this is defensive.
+        return TaskExecutionResult(
+            state = TaskState.FAILED,
+            resultCode = "finish_action_missing",
+            completedStepCount = completedSteps
+        )
+    }
+
+    private companion object {
+        const val NANOS_PER_MILLISECOND = 1_000_000L
+    }
+}
