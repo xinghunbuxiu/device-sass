@@ -38,8 +38,9 @@ class SqliteTaskInboxStoreTest {
         val firstStore = SqliteTaskInboxStore(context)
         store = firstStore
         val inbox = TaskInbox(firstStore) { now }
-        inbox.receive(validatedOffer(now))
-        inbox.accept("task-001")
+        val offer = validatedOffer(now)
+        inbox.receive(offer)
+        inbox.accept(offer)
         inbox.markStarted("task-001")
         firstStore.close()
 
