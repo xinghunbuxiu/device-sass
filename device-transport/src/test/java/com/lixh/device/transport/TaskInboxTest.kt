@@ -42,7 +42,7 @@ class TaskInboxTest {
     @Test
     fun enforcesDurableStateSequence() {
         inbox.receive(offer)
-        assertEquals(InboxTaskStatus.ACCEPTED, inbox.accept("task-001").status)
+        assertEquals(InboxTaskStatus.ACCEPTED, inbox.accept(offer).status)
         assertEquals(InboxTaskStatus.STARTED, inbox.markStarted("task-001").status)
         assertEquals(InboxTaskStatus.SUCCEEDED, inbox.markTerminal("task-001", InboxTaskStatus.SUCCEEDED).status)
         assertThrows(TaskInboxStateException::class.java) { inbox.markStarted("task-001") }
