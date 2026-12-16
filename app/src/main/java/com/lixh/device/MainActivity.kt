@@ -223,14 +223,14 @@ class MainActivity : Activity() {
             )
         )
 
-        session.start(script) { event ->
+        session.start(script, onEvent = { event ->
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {
                     val suffix = event.resultCode?.let { " ($it)" }.orEmpty()
                     taskStatus.text = "Step ${event.stepId}: ${event.type}$suffix"
                 }
             }
-        }.whenComplete { result, error ->
+        }).whenComplete { result, error ->
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 val completed = result?.completedStepCount ?: 0
