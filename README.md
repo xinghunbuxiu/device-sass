@@ -62,17 +62,27 @@ The app reports whether its own Accessibility service is enabled. To enable it:
 
 Opening system settings is always an explicit user action. The app does not request this access automatically. The initial service configuration listens only for window-state-change events; it does not retrieve window content or perform gestures. This is a capability-status integration, not an automation feature.
 
-## Shizuku capability and authorization
+## Shizuku capability and optional setup
 
-The `shizuku` module is an optional adapter using Shizuku API 13.1.5. Capability inspection is read-only and reports:
+The `shizuku` module is an optional adapter using Shizuku API 13.1.5. Lixh Device does not bundle or silently install the Shizuku service.
 
-- Binder unavailable: user action is required to install/start Shizuku or Sui.
+When the user selects **Enable Shizuku**:
+
+1. Lixh Device checks whether the Shizuku Binder is available, whether the service API is supported, and whether this app is already authorized.
+2. If the Binder is unavailable, the app opens the installed Shizuku manager when present. Otherwise, it opens the official download page: https://shizuku.rikka.app/download/
+3. The user installs Shizuku if needed, then follows Shizuku's own instructions to start its service. On non-rooted devices this generally requires ADB; Android 11 and newer provide on-device Wireless debugging, while older versions generally require a computer.
+4. The user returns to Lixh Device and selects **Enable Shizuku** again. Lixh Device re-checks service/API compatibility before requesting its own authorization.
+5. If the service API is older than v11, the capability is reported as unavailable instead of repeatedly requesting permission.
+
+Package visibility for the Shizuku manager is declared narrowly in the app manifest. The app does not download or install APK files itself, does not start the Shizuku service on the user's behalf, and does not automatically retry a denied permission request.
+
+Capability inspection remains read-only:
+
+- Binder unavailable: user action is required to install/start Shizuku.
 - Server API older than v11: the capability is unavailable.
 - Binder available and this app authorized: the capability is ready.
 
-The app's **Grant Shizuku Access** button is the only entry point that requests Shizuku authorization. The request controller first verifies Binder availability, API compatibility, and current authorization. The result listener is registered for the Activity lifetime; Binder received/dead listeners are registered while the Activity is started and removed when it stops. Returning from the Shizuku authorization UI refreshes the displayed capability state.
-
-A denial does not trigger an automatic retry. The user may explicitly press the button again if appropriate. The app does not start Shizuku/Sui on the user's behalf.
+The app's permission request is made only after an explicit user action. The result listener is registered for the Activity lifetime; Binder received/dead listeners are registered while the Activity is started and removed when it stops. Returning from the Shizuku manager or authorization UI refreshes the displayed capability state.
 
 The current integration does not execute shell commands or bind a privileged UserService. Shizuku started with ADB has fewer privileges than a root-backed service; every future privileged operation must validate the exact required permission and parameters immediately before execution.
 
