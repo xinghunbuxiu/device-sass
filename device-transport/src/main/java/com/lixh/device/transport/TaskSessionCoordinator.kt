@@ -59,7 +59,17 @@ class TaskSessionCoordinator(
             return CoordinatorStartResult.NotStarted(stored)
         }
 
-        val offer = validateStoredOffer(stored)
+        val offer = try {
+            validateStoredOffer(stored)
+        } catch (_: TaskOfferValidationException) {
+            val failed = if (stored.status == InboxTaskStatus.RECEIVED) {
+                inbox.markReceivedFailure(taskId)
+            } else {
+                inbox.markAcceptedFailure(taskId)
+            }
+            notifyObserver(failed)
+            return CoordinatorStartResult.NotStarted(failed)
+        }
         if (!offer.expiresAt.isAfter(clock())) {
             val expired = if (stored.status == InboxTaskStatus.RECEIVED) {
                 inbox.accept(taskId, offer.expiresAt)
