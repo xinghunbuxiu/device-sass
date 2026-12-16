@@ -95,8 +95,6 @@ class TaskExecutionEngine(
         onEvent: (TaskStepEvent) -> Unit = {}
     ): TaskExecutionResult {
         var completedSteps = 0
-        var state = TaskState.RUNNING
-
         for (step in script.steps) {
             if (control.isCancellationRequested()) {
                 return TaskExecutionResult(
