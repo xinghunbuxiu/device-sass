@@ -1,7 +1,9 @@
 package com.lixh.device
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -43,7 +45,7 @@ class MainActivity : Activity() {
         }
 
         val shizukuPermissionButton = Button(this).apply {
-            text = "Grant Shizuku Access"
+            text = "Enable Shizuku"
             setOnClickListener { requestShizukuPermission() }
         }
 
@@ -125,8 +127,8 @@ class MainActivity : Activity() {
                     refreshStatus()
                 }
                 ShizukuPermissionRequestResult.BINDER_UNAVAILABLE -> {
-                    shizukuFeedback.text =
-                        "Start Shizuku or Sui, then return to Lixh Device."
+                    shizukuFeedback.text = "Shizuku is not connected. Opening setup..."
+                    openShizukuSetup()
                     refreshStatus()
                 }
                 ShizukuPermissionRequestResult.API_UNSUPPORTED -> {
@@ -137,12 +139,27 @@ class MainActivity : Activity() {
             }
         } catch (_: IllegalStateException) {
             shizukuFeedback.text =
-                "Shizuku became unavailable. Start the service and try again."
+                "Shizuku became unavailable. Open Shizuku, start its service, and try again."
             refreshStatus()
         } catch (_: SecurityException) {
             shizukuFeedback.text =
                 "The Shizuku permission request was blocked by the service."
             refreshStatus()
+        }
+    }
+
+    /**
+     * Opens the installed Shizuku manager, or its official download page when it is absent.
+     * Installation and service startup remain explicit user actions.
+     */
+    private fun openShizukuSetup() {
+        val setupIntent = packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE)
+            ?: Intent(Intent.ACTION_VIEW, Uri.parse(SHIZUKU_DOWNLOAD_URL))
+
+        try {
+            startActivity(setupIntent)
+        } catch (_: ActivityNotFoundException) {
+            shizukuFeedback.text = "Unable to open Shizuku setup. Visit $SHIZUKU_DOWNLOAD_URL"
         }
     }
 
@@ -191,5 +208,7 @@ class MainActivity : Activity() {
 
     private companion object {
         const val SHIZUKU_PERMISSION_REQUEST_CODE = 7301
+        const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
+        const val SHIZUKU_DOWNLOAD_URL = "https://shizuku.rikka.app/download/"
     }
 }
