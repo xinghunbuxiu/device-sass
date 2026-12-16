@@ -24,7 +24,7 @@ The PWA is an editor and control surface, not an execution host. A browser canno
 - capability: capability contracts and registry.
 - accessibility: Accessibility capability adapter and, in a later milestone, controlled UI actions.
 - shizuku: optional Shizuku capability adapter; never a core runtime dependency.
-- task-runtime (planned): task lifecycle, script validation, execution state, cancellation, deadlines, and action dispatch.
+- task-runtime: versioned script/action contracts and task-state transition rules; the local interpreter is not implemented yet.
 - vision (planned): screenshot ingestion, OCR, coordinate mapping, visual observations, and result verification.
 - device-transport (planned): authenticated device-initiated connection, task delivery, heartbeat, acknowledgements, and result streaming.
 - pwa/ (planned, separate application): script authoring, device inventory, task dispatch, live execution view, and artifact review.
@@ -91,7 +91,7 @@ Implemented:
 - CI build, unit tests, and debug APK artifact upload.
 
 Not implemented yet:
-- Script schema/editor or task interpreter.
+- PWA script editor and task interpreter; task-runtime currently contains validation contracts and lifecycle transitions only.
 - Device pairing identity and task transport.
 - Screenshot capture pipeline.
 - OCR and visual observation model.
