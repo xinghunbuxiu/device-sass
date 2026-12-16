@@ -1,0 +1,10 @@
+[package]
+name = "lixh-adb-bridge"
+version = "0.1.0"
+edition = "2021"
+description = "Host-side ADB and scrcpy bridge primitives for Lixh Desktop"
+license = "MIT"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+wait-timeout = "0.2"

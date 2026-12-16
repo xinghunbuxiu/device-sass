@@ -1,0 +1,24 @@
+name: Desktop ADB Bridge
+
+on:
+  push:
+    paths:
+      - "desktop/adb-bridge/**"
+      - ".github/workflows/desktop-adb-bridge.yml"
+  pull_request:
+    paths:
+      - "desktop/adb-bridge/**"
+      - ".github/workflows/desktop-adb-bridge.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test ADB bridge
+        working-directory: desktop/adb-bridge
+        run: cargo test --all-targets
