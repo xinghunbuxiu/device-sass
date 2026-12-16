@@ -138,9 +138,9 @@ Suggested desktop responsibilities:
 
 ## Delivery sequence
 
-1. **Architecture and migration record** — this document; completed.
-2. **ADB host module** — executable discovery, device parsing, endpoint validation, pair/connect/disconnect, unit tests.
-3. **scrcpy host module** — discovery, per-serial process manager, lifecycle tests.
+1. **Architecture and migration record** — completed.
+2. **ADB host module** — migrated into `desktop/adb-bridge`: executable discovery, device parsing, endpoint validation, pair/connect/disconnect, bounded process execution, and unit tests.
+3. **scrcpy host module** — migrated into the same host library: discovery, per-serial process manager, lifecycle status and process cleanup. Real scrcpy process acceptance remains pending.
 4. **Desktop device UI** — device inventory, wireless pairing/connect, mirror controls, truthful connection states.
 5. **Android Agent link** — explicit device binding, authenticated heartbeat, typed task protocol, audit log.
 6. **Remote connectivity** — private VPN/tunnel design and threat review; never publish raw ADB ports.
@@ -148,4 +148,4 @@ Suggested desktop responsibilities:
 
 ## Validation status
 
-The reference branch contains implementation code and Rust unit tests for endpoint/serial validation and package-specific helpers. Historical notes do not establish successful real-phone wireless pairing, scrcpy operation, or remote-tunnel acceptance. Lixh migration items above are design-captured only until implemented and tested in this repository.
+The reusable ADB/scrcpy host primitives now exist in `desktop/adb-bridge`, with focused Rust unit tests and a dedicated GitHub Actions workflow. The desktop UI has not yet been created or wired to this library. CI result for the migration commit is pending at the time of this edit. No real-phone wireless pairing, scrcpy process, or remote-tunnel acceptance is claimed. ADB-assisted Accessibility enablement remains a design-only item.
