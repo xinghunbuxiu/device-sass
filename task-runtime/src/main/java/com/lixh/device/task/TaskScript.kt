@@ -144,11 +144,11 @@ enum class TaskState {
 
 object TaskStateTransitions {
     private val allowed = mapOf(
-        TaskState.CREATED to setOf(TaskState.VALIDATED, TaskState.CANCELLED, TaskState.EXPIRED),
-        TaskState.VALIDATED to setOf(TaskState.QUEUED, TaskState.CANCELLED, TaskState.EXPIRED),
-        TaskState.QUEUED to setOf(TaskState.DELIVERED, TaskState.CANCELLED, TaskState.EXPIRED),
-        TaskState.DELIVERED to setOf(TaskState.ACCEPTED, TaskState.CANCELLED, TaskState.EXPIRED),
-        TaskState.ACCEPTED to setOf(TaskState.RUNNING, TaskState.CANCELLED, TaskState.EXPIRED),
+        TaskState.CREATED to setOf(TaskState.VALIDATED, TaskState.FAILED, TaskState.CANCELLED, TaskState.EXPIRED),
+        TaskState.VALIDATED to setOf(TaskState.QUEUED, TaskState.FAILED, TaskState.CANCELLED, TaskState.EXPIRED),
+        TaskState.QUEUED to setOf(TaskState.DELIVERED, TaskState.FAILED, TaskState.CANCELLED, TaskState.EXPIRED),
+        TaskState.DELIVERED to setOf(TaskState.ACCEPTED, TaskState.FAILED, TaskState.CANCELLED, TaskState.EXPIRED),
+        TaskState.ACCEPTED to setOf(TaskState.RUNNING, TaskState.FAILED, TaskState.CANCELLED, TaskState.EXPIRED),
         TaskState.RUNNING to setOf(
             TaskState.SUCCEEDED,
             TaskState.FAILED,
