@@ -2,7 +2,6 @@ package com.lixh.device.task
 
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
-import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -51,7 +50,7 @@ class TaskSession(
                 }
                 resultFuture.complete(result)
             }
-        } catch (_: RejectedExecutionException) {
+        } catch (_: Exception) {
             closeOwnedResource()
             state = TaskSessionState.FAILED
             resultFuture.complete(TaskExecutionResult(TaskState.FAILED, "task_worker_rejected", 0))
