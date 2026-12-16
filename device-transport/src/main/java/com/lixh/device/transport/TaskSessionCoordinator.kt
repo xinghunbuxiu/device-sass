@@ -153,7 +153,7 @@ class TaskSessionCoordinator(
 
     private fun validateStoredOffer(record: TaskInboxRecord): ValidatedTaskOffer {
         val offer = try {
-            offerValidator.validate(JsonParser.parseString(record.payloadJson).asJsonObject)
+            offerValidator.validate(JsonParser.parseString(record.payloadJson).asJsonObject, allowExpired = true)
         } catch (_: Exception) {
             throw TaskOfferValidationException(
                 "stored_task_offer_invalid",
