@@ -91,7 +91,7 @@ Implemented:
 - CI build, unit tests, and debug APK artifact upload.
 
 Not implemented yet:
-- PWA script editor and task transport; task-runtime contains versioned script validation, lifecycle transitions, and a local execution engine with bounded retries, cooperative cancellation, step events, and executor timeout contracts. Android action providers and end-to-end integration remain unimplemented.
+- PWA script editor and task transport; task-runtime now contains versioned script validation, strict JSON encode/decode, lifecycle transitions, and a local execution engine with bounded retries, cooperative cancellation, step events, and executor timeout contracts. Android action providers and end-to-end integration remain unimplemented.
 - Device pairing identity and task transport.
 - Screenshot capture pipeline.
 - OCR and visual observation model.
