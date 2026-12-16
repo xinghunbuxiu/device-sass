@@ -89,18 +89,22 @@ Implemented:
 - Capability contracts and deterministic capability registry.
 - Vision frame metadata and user-triggered Accessibility screenshot capture on Android 11+.
 - OCR result contracts with immutable observations, validated confidence/language values, and source-frame pixel bounding boxes.
-- Bundled ML Kit Latin and Chinese OCR providers; the app currently exposes a Chinese OCR action for the latest captured frame.
+- Bundled ML Kit Latin and Chinese OCR providers; the app exposes a Chinese OCR action for the latest captured frame.
 - Accessibility service registration and read-only enabled-state inspection.
 - Shizuku optional capability inspection and explicit permission request flow.
-- CI build, unit tests, and debug APK artifact upload.\n- Android task-action adapter for WAIT, CAPTURE_SCREEN, FIND_TEXT, TAP_TEXT, and fresh-frame ASSERT_TEXT; per-task screenshot ownership and bounded async waits.
+- Android task-action adapter for WAIT, CAPTURE_SCREEN, FIND_TEXT, TAP_TEXT, and fresh-frame ASSERT_TEXT; per-task screenshot ownership and bounded asynchronous waits.
+- Local TaskSession with single-use execution, cooperative cancellation, terminal result mapping, and deterministic adapter cleanup.
+- App-level local capture task entry point with step-event feedback and cancellation.
+- CI build, module unit tests, and debug APK artifact upload. The task-session core passed CI in run #108; the subsequent app-integration build in run #109 failed and is awaiting a clean rerun after dependency correction.
 
 Not implemented yet:
-- PWA script editor and task transport; task-runtime now contains versioned script validation, strict JSON encode/decode, lifecycle transitions, and a local execution engine with bounded retries, cooperative cancellation, step events, and executor timeout contracts. Android action providers and end-to-end integration remain unimplemented.
-- Device pairing identity and task transport.
-- Remote task transport and streamed screenshot artifact handling.
+- PWA script editor and remote task transport.
+- Device pairing identity, authenticated task delivery, acknowledgements, heartbeat, and result streaming.
+- Streamed screenshot artifact handling and remote result delivery.
 - Mapping validation on physical devices with different display sizes, densities, and rotations.
 - OCR accuracy and latency validation on a representative real-device/app corpus.
-- Full closed-loop task integration, runtime scheduling, and result verification on physical devices.\n- Physical-device validation of the app-level local task session, Accessibility screenshot capture, cancellation, and resource cleanup.
+- Full closed-loop task verification against real target applications.
+- Physical-device validation of the app-level local task session, Accessibility screenshot capture, cancellation, and resource cleanup.
 - PWA control surface and backend task routing.
 
 CI success verifies compilation and unit tests only. It does not replace real-device validation of Android permissions, screen capture, OCR accuracy, or UI automation.
