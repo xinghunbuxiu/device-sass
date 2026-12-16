@@ -22,24 +22,10 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Locate Android SDK tools
-        shell: bash
-        run: |
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          SDKMANAGER="$(find "$SDK_ROOT" -type f -name sdkmanager -perm -u+x | head -n 1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager not found under $SDK_ROOT"
-            exit 1
-          fi
-          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
-          set +e
-          yes | "$SDKMANAGER" --licenses
-          SDK_STATUS=${PIPESTATUS[1]}
-          set -e
-          exit "$SDK_STATUS"
-
-      - name: Install Android platform
-        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platforms;android-36 build-tools;36.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
