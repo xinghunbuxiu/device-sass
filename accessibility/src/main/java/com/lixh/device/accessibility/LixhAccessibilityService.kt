@@ -3,6 +3,7 @@ package com.lixh.device.accessibility
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityService.ScreenshotResult
 import android.graphics.Bitmap
+import android.graphics.Point
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.view.Display
@@ -32,24 +33,43 @@ class LixhAccessibilityService : AccessibilityService() {
             callback(ScreenCaptureResult.Failure("screen_capture_api_unsupported"))
             return
         }
+
+        val display = getSystemService(DisplayManager::class.java)
+            ?.getDisplay(Display.DEFAULT_DISPLAY)
+        if (display == null) {
+            callback(ScreenCaptureResult.Failure("screen_capture_invalid_display"))
+            return
+        }
+        val capturedGeometry = display.readGeometry()
+        if (capturedGeometry == null) {
+            callback(ScreenCaptureResult.Failure("screen_capture_display_geometry_unavailable"))
+            return
+        }
+
         takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
             override fun onSuccess(screenshot: ScreenshotResult) {
                 val buffer = screenshot.hardwareBuffer
                 val frame = try {
-                    val hardwareBitmap = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
-                    val bitmap = hardwareBitmap?.copy(Bitmap.Config.ARGB_8888, false)
-                    if (bitmap == null) null else {
-                        val rotation = getSystemService(DisplayManager::class.java)
-                            ?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: 0
-                        ScreenFrame(
-                            bitmap,
-                            ScreenFrameMetadata(
-                                System.currentTimeMillis(),
-                                bitmap.width,
-                                bitmap.height,
-                                rotation.toDegrees()
+                    val currentGeometry = display.readGeometry()
+                    if (currentGeometry != capturedGeometry) {
+                        null
+                    } else {
+                        val hardwareBitmap = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
+                        val bitmap = hardwareBitmap?.copy(Bitmap.Config.ARGB_8888, false)
+                        hardwareBitmap?.recycle()
+                        if (bitmap == null) null else {
+                            ScreenFrame(
+                                bitmap,
+                                ScreenFrameMetadata(
+                                    capturedAtEpochMillis = System.currentTimeMillis(),
+                                    width = bitmap.width,
+                                    height = bitmap.height,
+                                    rotationDegrees = capturedGeometry.rotationDegrees,
+                                    displayWidthPx = capturedGeometry.widthPx,
+                                    displayHeightPx = capturedGeometry.heightPx
+                                )
                             )
-                        )
+                        }
                     }
                 } catch (_: Exception) {
                     null
@@ -57,7 +77,7 @@ class LixhAccessibilityService : AccessibilityService() {
                     buffer.close()
                 }
                 callback(
-                    if (frame == null) ScreenCaptureResult.Failure("screen_capture_bitmap_conversion_failed")
+                    if (frame == null) ScreenCaptureResult.Failure("screen_capture_display_changed_or_conversion_failed")
                     else ScreenCaptureResult.Success(frame)
                 )
             }
@@ -66,6 +86,26 @@ class LixhAccessibilityService : AccessibilityService() {
                 callback(ScreenCaptureResult.Failure(errorCode.toReasonCode()))
             }
         })
+    }
+
+    private data class DisplayGeometry(
+        val widthPx: Int,
+        val heightPx: Int,
+        val rotationDegrees: Int
+    )
+
+    private fun Display.readGeometry(): DisplayGeometry? {
+        val size = Point()
+        getRealSize(size)
+        if (size.x <= 0 || size.y <= 0) return null
+        val degrees = when (rotation) {
+            SurfaceRotation.ROTATION_0 -> 0
+            SurfaceRotation.ROTATION_90 -> 90
+            SurfaceRotation.ROTATION_180 -> 180
+            SurfaceRotation.ROTATION_270 -> 270
+            else -> return null
+        }
+        return DisplayGeometry(size.x, size.y, degrees)
     }
 
     companion object {
@@ -79,12 +119,11 @@ class LixhAccessibilityService : AccessibilityService() {
     }
 }
 
-private fun Int.toDegrees(): Int = when (this) {
-    0 -> 0
-    1 -> 90
-    2 -> 180
-    3 -> 270
-    else -> 0
+private object SurfaceRotation {
+    const val ROTATION_0 = 0
+    const val ROTATION_90 = 1
+    const val ROTATION_180 = 2
+    const val ROTATION_270 = 3
 }
 
 private fun Int.toReasonCode(): String = when (this) {

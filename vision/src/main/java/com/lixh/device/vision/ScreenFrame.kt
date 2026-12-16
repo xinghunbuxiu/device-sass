@@ -4,14 +4,20 @@ import android.graphics.Bitmap
 
 data class ScreenFrameMetadata(
     val capturedAtEpochMillis: Long,
+    /** Pixel dimensions of the returned screenshot bitmap. */
     val width: Int,
     val height: Int,
-    val rotationDegrees: Int
+    /** Rotation of the display when the screenshot was requested. */
+    val rotationDegrees: Int,
+    /** Physical pixel dimensions of the same display at capture time. */
+    val displayWidthPx: Int,
+    val displayHeightPx: Int
 ) {
     init {
         require(capturedAtEpochMillis > 0)
         require(width > 0 && height > 0)
         require(rotationDegrees in setOf(0, 90, 180, 270))
+        require(displayWidthPx > 0 && displayHeightPx > 0)
     }
 }
 

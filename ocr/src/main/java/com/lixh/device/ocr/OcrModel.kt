@@ -7,7 +7,7 @@ enum class OcrScript {
     CHINESE
 }
 
-/** Coordinates are pixel positions in the original ScreenFrame bitmap. */
+/** Coordinates are pixel positions in the returned ScreenFrame bitmap, already oriented as displayed. */
 data class OcrBoundingBox(
     val left: Int,
     val top: Int,
