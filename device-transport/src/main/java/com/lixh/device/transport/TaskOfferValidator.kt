@@ -32,7 +32,7 @@ class TaskOfferValidator(
         require(IDENTIFIER_PATTERN.matches(enrolledDeviceId)) { "Invalid enrolled device ID." }
     }
 
-    fun validate(payload: JsonObject): ValidatedTaskOffer {
+    fun validate(payload: JsonObject, allowExpired: Boolean = false): ValidatedTaskOffer {
         try {
             require(payload.keySet().all { it in OFFER_FIELDS }) {
                 "Task offer contains unsupported fields."
@@ -56,9 +56,11 @@ class TaskOfferValidator(
             } catch (_: Exception) {
                 throw TaskOfferValidationException("invalid_expiry", "Task expiry timestamp is invalid.")
             }
-            require(expiry.isAfter(now)) { "Task offer has expired." }
-            require(!expiry.isAfter(now.plus(MAX_OFFER_LIFETIME))) {
-                "Task offer expiry is too far in the future."
+            require(allowExpired || expiry.isAfter(now)) { "Task offer has expired." }
+            if (expiry.isAfter(now)) {
+                require(!expiry.isAfter(now.plus(MAX_OFFER_LIFETIME))) {
+                    "Task offer expiry is too far in the future."
+                }
             }
             val script = TaskScriptJsonCodec.decode(scriptValue.asJsonObject.toString())
             val canonical = canonicalize(payload).toString()
