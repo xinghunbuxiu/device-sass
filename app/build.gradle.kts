@@ -22,5 +22,6 @@ dependencies {
     implementation(project(":vision"))
     implementation(project(":ocr"))
     implementation(project(":automation"))
+    implementation(project(":task-runtime"))
     implementation(project(":shizuku"))
 }
