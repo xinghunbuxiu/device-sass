@@ -1,7 +1,6 @@
 package com.lixh.device.task
 
 import com.google.gson.JsonArray
-import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 
@@ -149,7 +148,7 @@ object TaskScriptJsonCodec {
     }
 
     private fun JsonObject.requiredInt(name: String): Int =
-        requiredLong(name).also { require(it in Int.MIN_VALUE..Int.MAX_VALUE) }.toInt()
+        requiredLong(name).also { require(it in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) }.toInt()
 
     private fun JsonObject.optionalInt(name: String): Int? =
         optionalLong(name)?.also { require(it in Int.MIN_VALUE..Int.MAX_VALUE) }?.toInt()
