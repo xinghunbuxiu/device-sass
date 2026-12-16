@@ -109,6 +109,10 @@ Not implemented yet:
 
 CI success verifies compilation and unit tests only. It does not replace real-device validation of Android permissions, screen capture, OCR accuracy, or UI automation.
 
+## Physical-device acceptance
+
+Use [the physical-device acceptance checklist](docs/device-acceptance.md) to validate installation, capability discovery, user-triggered screenshots, on-device OCR, local task execution, cancellation, and lifecycle behavior. These checks are separate from CI and must be recorded against an actual device.
+
 ## Development rules
 
 - Kotlin-first for the Android Agent.
