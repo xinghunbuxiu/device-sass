@@ -45,6 +45,10 @@ class TaskSessionCoordinatorTest {
         assertTrue(started is CoordinatorStartResult.Started)
         assertEquals(TaskState.SUCCEEDED, (started as CoordinatorStartResult.Started).completion.get().state)
         assertEquals(InboxTaskStatus.SUCCEEDED, inbox.get("task-001")?.status)
+        assertEquals(
+            listOf("task.received", "task.accepted", "task.started", "task.completed"),
+            inbox.pendingEvents().map { it.event.type }
+        )
 
         val duplicate = coordinator.receive(validOffer())
         assertTrue(duplicate is InboxReceiveResult.Duplicate)
@@ -52,6 +56,7 @@ class TaskSessionCoordinatorTest {
         assertTrue(duplicateStart is CoordinatorStartResult.NotStarted)
         assertEquals(1, factoryCalls)
         assertEquals(1, actionCalls)
+        assertEquals(4, inbox.pendingEvents().size)
     }
 
     @Test
@@ -233,10 +238,17 @@ class TaskSessionCoordinatorTest {
             records[taskId] = records.getValue(taskId).copy(payloadJson = payload)
         }
 
-        override fun insertIfAbsent(record: TaskInboxRecord): Pair<TaskInboxRecord, Boolean> {
+        private val events = mutableListOf<TaskOutboxRecord>()
+        private var acknowledged = 0L
+
+        override fun insertIfAbsent(
+            record: TaskInboxRecord,
+            event: TaskOutboxEvent
+        ): Pair<TaskInboxRecord, Boolean> {
             val existing = records[record.taskId]
             if (existing != null) return existing to false
             records[record.taskId] = record
+            events += TaskOutboxRecord(events.size + 1L, event)
             return record to true
         }
 
@@ -246,20 +258,38 @@ class TaskSessionCoordinatorTest {
             taskId: String,
             expected: InboxTaskStatus,
             next: InboxTaskStatus,
-            updatedAt: Instant
+            updatedAt: Instant,
+            event: TaskOutboxEvent
         ): TaskInboxRecord? {
             val current = records[taskId] ?: return null
             if (current.status != expected) return null
             return current.copy(status = next, updatedAt = updatedAt).also {
                 records[taskId] = it
+                events += TaskOutboxRecord(events.size + 1L, event)
             }
         }
 
-        override fun recoverStarted(updatedAt: Instant): List<TaskInboxRecord> =
+        override fun recoverStarted(
+            updatedAt: Instant,
+            eventFactory: (TaskInboxRecord) -> TaskOutboxEvent
+        ): List<TaskInboxRecord> =
             records.values.filter { it.status == InboxTaskStatus.STARTED }.map { current ->
                 current.copy(status = InboxTaskStatus.INTERRUPTED, updatedAt = updatedAt).also {
                     records[it.taskId] = it
+                    events += TaskOutboxRecord(events.size + 1L, eventFactory(it))
                 }
             }
+
+        override fun pendingEvents(limit: Int): List<TaskOutboxRecord> =
+            events.filter { it.sequence > acknowledged }.take(limit)
+
+        override fun acknowledgedSequence(): Long = acknowledged
+
+        override fun acknowledgeThrough(sequence: Long): Long {
+            require(sequence >= acknowledged)
+            require(sequence <= (events.lastOrNull()?.sequence ?: 0L))
+            acknowledged = sequence
+            return acknowledged
+        }
     }
 }
