@@ -44,8 +44,9 @@ object EnrollmentChallengeJsonCodec {
                 "Enrollment challenge fields do not match the protocol schema."
             )
         }
+        val expiryText = requiredString(value, "expiresAt")
         val expiresAt = try {
-            Instant.parse(requiredString(value, "expiresAt"))
+            Instant.parse(expiryText)
         } catch (_: Exception) {
             throw EnrollmentChallengeCodecException(
                 "invalid_enrollment_expiry",
