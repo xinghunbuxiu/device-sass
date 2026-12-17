@@ -209,7 +209,7 @@ Initial limits should be conservative and configurable (example: 5 MiB per image
 
 Implement in this order, without creating a broad framework:
 
-1. DeviceIdentityStore: device ID and Keystore-backed key/credential references.
+1. DeviceIdentityStore and EnrollmentProofFactory: local opaque device ID, Keystore signing key, and proof-of-possession payload from a validated one-time challenge (local components implemented; server exchange remains planned).
 2. TransportEnvelope and strict codec: version, message ID, type allowlist, bounded JSON.
 3. TaskOfferValidator: device binding, expiry, payload size, TaskScript codec, capability preconditions.
 4. TaskInbox: durable idempotency record keyed by task ID and payload hash.
@@ -270,3 +270,8 @@ The API exposes bounded pending-event batches and a monotonic acknowledge-throug
 `DeviceIdentityStore` creates a pending local identity only when explicitly invoked. It persists the opaque device ID separately from the Android Keystore key and supports bounded challenge signing. The signing API never exposes private key material. If local identity metadata exists without its corresponding Keystore key, reads fail closed.
 
 Unit tests cover explicit creation, persistence across store instances, signature verification with a test key provider, missing-key behavior, invalid IDs, and explicit reset. The Android Keystore provider itself still requires physical-device validation. Server enrollment, credential storage/rotation, proof-of-possession exchange, and revocation are not implemented.
+
+
+The local `EnrollmentProofFactory` validates that the challenge targets the pending device identity, checks the organization identifier and display name, enforces a five-minute maximum remaining lifetime, and requires a canonical URL-safe nonce of 16–64 bytes. It signs a domain-separated UTF-8 payload containing the challenge ID, device ID, organization ID, nonce, and expiry. The proof includes the public key and the explicit `ECDSA_P256_SHA256_DER` algorithm identifier.
+
+The factory does not display a confirmation dialog or contact a server. Its caller must obtain explicit local user confirmation before invoking it. Challenge single-use enforcement, TLS exchange, server-side proof verification, credential issuance, and revocation remain unimplemented.
