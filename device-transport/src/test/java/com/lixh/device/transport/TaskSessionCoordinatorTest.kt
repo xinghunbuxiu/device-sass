@@ -146,7 +146,7 @@ class TaskSessionCoordinatorTest {
             clock = { now }
         )
         coordinator.receive(validOffer())
-        inbox.accept("task-001")
+        inbox.accept(validatedOffer(now))
         inbox.markStarted("task-001")
 
         val recovered = coordinator.recoverOnStartup()
@@ -179,7 +179,7 @@ class TaskSessionCoordinatorTest {
             clock = { now }
         )
         coordinator.receive(validOffer())
-        inbox.accept("task-001") // Simulate process death after ACCEPTED was committed.
+        inbox.accept(validatedOffer(now)) // Simulate process death after ACCEPTED was committed.
 
         val result = coordinator.acceptAndStart("task-001")
 
