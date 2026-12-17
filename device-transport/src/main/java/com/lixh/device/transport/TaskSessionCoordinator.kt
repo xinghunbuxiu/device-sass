@@ -97,6 +97,15 @@ class TaskSessionCoordinator(
             return CoordinatorStartResult.NotStarted(failed)
         }
 
+        // Session construction may take time. Recheck expiry immediately before
+        // committing STARTED so an offer cannot begin after its validity window.
+        if (!offer.expiresAt.isAfter(clock())) {
+            session.close()
+            val expired = inbox.markAcceptedExpired(taskId)
+            notifyObserver(expired)
+            return CoordinatorStartResult.NotStarted(expired)
+        }
+
         // Commit STARTED before invoking any action provider. A crash after this
         // point is recovered as INTERRUPTED and is never automatically replayed.
         val started = try {
