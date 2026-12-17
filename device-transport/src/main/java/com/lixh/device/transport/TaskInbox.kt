@@ -76,8 +76,8 @@ interface TaskInboxStore {
 /** Durable inbox policy. State transitions and outbox events must be atomic in the store. */
 class TaskInbox(
     private val store: TaskInboxStore,
-    private val clock: () -> Instant = Instant::now,
-    private val eventId: () -> String = { UUID.randomUUID().toString() }
+    private val eventId: () -> String = { UUID.randomUUID().toString() },
+    private val clock: () -> Instant = Instant::now
 ) {
     fun receive(offer: ValidatedTaskOffer): InboxReceiveResult {
         val now = clock()
