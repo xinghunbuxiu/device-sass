@@ -106,6 +106,36 @@ class TaskSessionCoordinatorTest {
     }
 
     @Test
+    fun expiresOfferIfSessionConstructionCrossesExpiryBoundary() {
+        var now = Instant.parse("2026-12-16T12:00:00Z")
+        val store = MemoryStore()
+        val inbox = TaskInbox(store) { now }
+        var actionCalls = 0
+        val coordinator = TaskSessionCoordinator(
+            inbox = inbox,
+            offerValidator = TaskOfferValidator("device-001") { now },
+            sessionFactory = {
+                now = now.plusSeconds(3_601)
+                TaskSession(
+                    TaskActionExecutor { _, _, _ ->
+                        actionCalls++
+                        TaskActionResult.success()
+                    },
+                    directWorker
+                )
+            },
+            clock = { now }
+        )
+        coordinator.receive(validOffer())
+
+        val result = coordinator.acceptAndStart("task-001")
+
+        assertTrue(result is CoordinatorStartResult.NotStarted)
+        assertEquals(InboxTaskStatus.EXPIRED, inbox.get("task-001")?.status)
+        assertEquals(0, actionCalls)
+    }
+
+    @Test
     fun failsClosedWhenPersistedOfferNoLongerValidates() {
         val now = Instant.parse("2026-12-16T12:00:00Z")
         val store = MemoryStore()
