@@ -161,7 +161,7 @@ Rules:
 
 ## 8. Event stream and ordering
 
-Each accepted task emits monotonically increasing eventSequence values scoped to that task:
+Each device persists one monotonically increasing event sequence across all task lifecycle events. The sequence is assigned transactionally with the task state mutation and is authoritative for the device outbox:
 - task.started
 - step.started
 - step.completed
@@ -169,9 +169,9 @@ Each accepted task emits monotonically increasing eventSequence values scoped to
 - task.progress
 - task.completed, task.failed, or task.cancelled
 
-Every event includes taskId, eventSequence, occurredAt, and typed payload. Delivery is at-least-once. The service deduplicates by (deviceId, taskId, eventSequence).
+Every event includes taskId, device-level eventSequence, occurredAt, and typed payload. Delivery is at-least-once. The service deduplicates by (deviceId, eventSequence).
 
-The Agent retains a bounded event outbox until the service acknowledges a contiguous cursor. On reconnect it retransmits unacknowledged events. Duplicate events are harmless; conflicting payloads for an existing sequence are rejected.
+The Agent retains lifecycle events in a SQLite outbox until the service acknowledges a contiguous device-level cursor. On reconnect it retransmits events with sequence greater than the persisted acknowledgement cursor. Duplicate events are harmless; conflicting payloads for an existing sequence are rejected. Local batch reads are bounded; outbox compaction/retention policy remains a separate implementation task.
 
 Wall-clock ordering across devices is not required. Sequence order is authoritative within a task.
 
@@ -211,7 +211,7 @@ Implement in this order, without creating a broad framework:
 2. TransportEnvelope and strict codec: version, message ID, type allowlist, bounded JSON.
 3. TaskOfferValidator: device binding, expiry, payload size, TaskScript codec, capability preconditions.
 4. TaskInbox: durable idempotency record keyed by task ID and payload hash.
-5. TaskEventOutbox: bounded ordered events and acknowledgement cursor.
+5. TaskEventOutbox: transactionally persisted ordered lifecycle events and acknowledgement cursor (local persistence implemented).
 6. DeviceTransport: outbound authenticated connection, heartbeat, reconnect, typed message dispatch.
 7. TaskSessionCoordinator: bridge accepted offers to TaskSession exactly once and route typed cancellation.
 8. Screenshot artifact upload as a separate opt-in slice after the event channel is stable.
@@ -252,3 +252,12 @@ The current `TaskSessionCoordinator` now connects the strict offer validator, SQ
 - The coordinator exposes a local observer callback only after state persistence. It does not send network acknowledgements, and observer callbacks are not a durable event outbox.
 
 The coordinator is covered by JVM lifecycle tests for successful execution, duplicate delivery, expiry before acceptance, safe resumption from ACCEPTED, and non-replay of INTERRUPTED tasks. It is not yet wired to Android App startup or a network transport. Do not enable remote dispatch until device enrollment, authenticated transport, durable event outbox/replay, and startup recovery wiring are implemented and validated.
+
+
+## Android durable lifecycle outbox (implemented locally)
+
+The Android SQLite store writes each task state mutation and its corresponding lifecycle event in the same database transaction. A failed event insert rolls back the state mutation; duplicate task offers do not append a second RECEIVED event.
+
+The local outbox assigns a monotonically increasing device-level sequence, stores typed event envelopes for received, accepted, started, completed, failed, and cancelled transitions, and persists an acknowledgement cursor. Startup recovery also commits the STARTED-to-INTERRUPTED transition and its failure event atomically. Terminal events carry the execution result code when available.
+
+The API exposes bounded pending-event batches and a monotonic acknowledge-through operation. It does not yet send events to a server, authenticate acknowledgements, compact acknowledged history, or apply a bounded retention policy. Do not treat the local cursor as a server acknowledgement until the authenticated DeviceTransport validates and persists that server response.
