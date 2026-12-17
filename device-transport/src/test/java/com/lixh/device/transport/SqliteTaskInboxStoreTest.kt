@@ -6,6 +6,7 @@ import com.lixh.device.task.TaskScriptJsonCodec
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,58 +24,117 @@ class SqliteTaskInboxStoreTest {
     @Before
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
-        context.deleteDatabase("lixh_task_inbox.db")
+        context.deleteDatabase(DATABASE_NAME)
     }
 
     @After
     fun tearDown() {
         store?.close()
-        context.deleteDatabase("lixh_task_inbox.db")
+        context.deleteDatabase(DATABASE_NAME)
     }
 
     @Test
-    fun persistsStateAcrossStoreRecreationAndRecoversStartedTask() {
+    fun persistsInboxAndOutboxAcrossStoreRecreation() {
         val now = Instant.parse("2026-12-16T12:00:00Z")
         val firstStore = SqliteTaskInboxStore(context)
         store = firstStore
         val inbox = TaskInbox(firstStore) { now }
         val offer = validatedOffer(now)
+
         inbox.receive(offer)
         inbox.accept(offer)
         inbox.markStarted("task-001")
+        assertEquals(3, inbox.pendingEvents().size)
         firstStore.close()
 
         val reopened = SqliteTaskInboxStore(context)
         store = reopened
-        assertEquals(InboxTaskStatus.STARTED, reopened.get("task-001")?.status)
-
-        val recovered = TaskInbox(reopened) { now.plusSeconds(5) }.recoverInterruptedTasks()
-        assertEquals(1, recovered.size)
-        assertEquals(InboxTaskStatus.INTERRUPTED, recovered.single().status)
-        assertEquals(InboxTaskStatus.INTERRUPTED, reopened.get("task-001")?.status)
+        val reopenedInbox = TaskInbox(reopened) { now }
+        assertEquals(InboxTaskStatus.STARTED, reopenedInbox.get("task-001")?.status)
+        assertEquals(listOf(1L, 2L, 3L), reopenedInbox.pendingEvents().map { it.sequence })
+        assertEquals(
+            listOf("task.received", "task.accepted", "task.started"),
+            reopenedInbox.pendingEvents().map { it.event.type }
+        )
+        reopened.close()
     }
 
     @Test
-    fun duplicateInsertReturnsExistingRecordWithoutReplacingState() {
+    fun duplicateInsertDoesNotAppendEventOrReplaceCurrentState() {
         val now = Instant.parse("2026-12-16T12:00:00Z")
         val db = SqliteTaskInboxStore(context)
         store = db
+        val inbox = TaskInbox(db) { now }
         val offer = validatedOffer(now)
-        val record = TaskInboxRecord(
-            taskId = offer.taskId,
-            payloadSha256 = offer.payloadSha256,
-            payloadJson = offer.canonicalPayload,
-            status = InboxTaskStatus.RECEIVED,
-            receivedAt = now,
-            updatedAt = now
+
+        inbox.receive(offer)
+        inbox.accept(offer)
+        val duplicate = inbox.receive(offer)
+
+        assertEquals(true, duplicate is InboxReceiveResult.Duplicate)
+        assertEquals(InboxTaskStatus.ACCEPTED, inbox.get("task-001")?.status)
+        assertEquals(2, inbox.pendingEvents().size)
+    }
+
+    @Test
+    fun rollsBackStateTransitionWhenOutboxInsertFails() {
+        val now = Instant.parse("2026-12-16T12:00:00Z")
+        val db = SqliteTaskInboxStore(context)
+        store = db
+        val inbox = TaskInbox(db, eventId = { "same-event-id" }) { now }
+        val offer = validatedOffer(now)
+        inbox.receive(offer)
+
+        assertThrows(Exception::class.java) { inbox.accept(offer) }
+
+        assertEquals(InboxTaskStatus.RECEIVED, inbox.get("task-001")?.status)
+        assertEquals(1, inbox.pendingEvents().size)
+    }
+
+    @Test
+    fun acknowledgementCursorSurvivesReopenAndRejectsInvalidValues() {
+        val now = Instant.parse("2026-12-16T12:00:00Z")
+        val first = SqliteTaskInboxStore(context)
+        store = first
+        val inbox = TaskInbox(first) { now }
+        val offer = validatedOffer(now)
+        inbox.receive(offer)
+        inbox.accept(offer)
+        inbox.markStarted("task-001")
+
+        assertEquals(2L, inbox.acknowledgeEventsThrough(2))
+        assertEquals(listOf(3L), inbox.pendingEvents().map { it.sequence })
+        first.close()
+
+        val reopened = SqliteTaskInboxStore(context)
+        store = reopened
+        val reopenedInbox = TaskInbox(reopened) { now }
+        assertEquals(2L, reopenedInbox.acknowledgedSequence())
+        assertEquals(listOf(3L), reopenedInbox.pendingEvents().map { it.sequence })
+        assertThrows(IllegalArgumentException::class.java) { reopenedInbox.acknowledgeEventsThrough(1) }
+        assertThrows(IllegalArgumentException::class.java) { reopenedInbox.acknowledgeEventsThrough(99) }
+    }
+
+    @Test
+    fun recoveryAndInterruptedEventCommitTogether() {
+        val now = Instant.parse("2026-12-16T12:00:00Z")
+        val db = SqliteTaskInboxStore(context)
+        store = db
+        val inbox = TaskInbox(db) { now }
+        val offer = validatedOffer(now)
+        inbox.receive(offer)
+        inbox.accept(offer)
+        inbox.markStarted("task-001")
+
+        val recovered = inbox.recoverInterruptedTasks()
+
+        assertEquals(InboxTaskStatus.INTERRUPTED, recovered.single().status)
+        val event = inbox.pendingEvents().last().event
+        assertEquals("task.failed", event.type)
+        assertEquals(
+            "INTERRUPTED",
+            JsonParser.parseString(event.payloadJson).asJsonObject.get("status").asString
         )
-        val first = db.insertIfAbsent(record)
-        assertEquals(true, first.second)
-        db.transition("task-001", InboxTaskStatus.RECEIVED, InboxTaskStatus.ACCEPTED, now)
-        val duplicate = db.insertIfAbsent(record)
-        assertEquals(false, duplicate.second)
-        assertEquals(InboxTaskStatus.ACCEPTED, duplicate.first.status)
-        assertNotNull(db.get("task-001"))
     }
 
     private fun validatedOffer(now: Instant): ValidatedTaskOffer {
@@ -94,5 +154,9 @@ class SqliteTaskInboxStoreTest {
             canonicalPayload = canonical,
             payloadSha256 = digest
         )
+    }
+
+    companion object {
+        private const val DATABASE_NAME = "lixh_task_inbox.db"
     }
 }
