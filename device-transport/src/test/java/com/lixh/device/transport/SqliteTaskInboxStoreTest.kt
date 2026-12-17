@@ -2,7 +2,12 @@ package com.lixh.device.transport
 
 import android.content.Context
 import com.google.gson.JsonParser
+import com.lixh.device.task.TaskActionExecutor
+import com.lixh.device.task.TaskActionResult
 import com.lixh.device.task.TaskScriptJsonCodec
+import com.lixh.device.task.TaskSession
+import com.lixh.device.task.TaskState
+import java.util.concurrent.Executor
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -116,6 +121,40 @@ class SqliteTaskInboxStoreTest {
     }
 
     @Test
+    fun coordinatorPersistsExecutionLifecycleAndOutboxThroughSqlite() {
+        val now = Instant.parse("2026-12-16T12:00:00Z")
+        val db = SqliteTaskInboxStore(context)
+        store = db
+        val inbox = TaskInbox(db) { now }
+        val coordinator = TaskSessionCoordinator(
+            inbox = inbox,
+            offerValidator = TaskOfferValidator("device-001") { now },
+            sessionFactory = {
+                TaskSession(
+                    TaskActionExecutor { _, _, _ -> TaskActionResult.success() },
+                    Executor { command -> command.run() }
+                )
+            },
+            clock = { now }
+        )
+
+        coordinator.receive(validatedOfferJson())
+        val started = coordinator.acceptAndStart("task-001") as CoordinatorStartResult.Started
+
+        assertEquals(TaskState.SUCCEEDED, started.completion.get().state)
+        assertEquals(InboxTaskStatus.SUCCEEDED, inbox.get("task-001")?.status)
+        assertEquals(
+            listOf("task.received", "task.accepted", "task.started", "task.completed"),
+            inbox.pendingEvents().map { it.event.type }
+        )
+        val terminalPayload = JsonParser.parseString(
+            inbox.pendingEvents().last().event.payloadJson
+        ).asJsonObject
+        assertEquals("done", terminalPayload.get("resultCode").asString)
+        coordinator.close()
+    }
+
+    @Test
     fun recoveryAndInterruptedEventCommitTogether() {
         val now = Instant.parse("2026-12-16T12:00:00Z")
         val db = SqliteTaskInboxStore(context)
@@ -136,6 +175,9 @@ class SqliteTaskInboxStoreTest {
             JsonParser.parseString(event.payloadJson).asJsonObject.get("status").asString
         )
     }
+
+    private fun validatedOfferJson(): String =
+        """{"taskId":"task-001","deviceId":"device-001","expiresAt":"2026-12-16T13:00:00Z","maxRuntimeMs":60000,"script":{"schemaVersion":1,"scriptId":"sqlite-coordinator","version":1,"steps":[{"id":"capture","action":"capture_screen"},{"id":"finish","action":"finish","resultCode":"done"}]}}"""
 
     private fun validatedOffer(now: Instant): ValidatedTaskOffer {
         val payload = JsonParser.parseString(
