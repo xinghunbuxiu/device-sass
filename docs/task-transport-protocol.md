@@ -161,19 +161,19 @@ Rules:
 
 ## 8. Event stream and ordering
 
-Each device persists one monotonically increasing event sequence across all task lifecycle events. The sequence is assigned transactionally with the task state mutation and is authoritative for the device outbox:
+The implemented local outbox currently persists task-level lifecycle events:
+- task.received
+- task.accepted
 - task.started
-- step.started
-- step.completed
-- step.failed
-- task.progress
-- task.completed, task.failed, or task.cancelled
+- task.completed
+- task.failed
+- task.cancelled
 
-Every event includes taskId, device-level eventSequence, occurredAt, and typed payload. Delivery is at-least-once. The service deduplicates by (deviceId, eventSequence).
+Each event includes taskId, device-level eventSequence, occurredAt, and a typed payload. The sequence is assigned transactionally with the task state mutation and is authoritative for the device outbox. Delivery is intended to be at-least-once; the service deduplicates by (deviceId, eventSequence).
 
-The Agent retains lifecycle events in a SQLite outbox until the service acknowledges a contiguous device-level cursor. On reconnect it retransmits events with sequence greater than the persisted acknowledgement cursor. Duplicate events are harmless; conflicting payloads for an existing sequence are rejected. Local batch reads are bounded; outbox compaction/retention policy remains a separate implementation task.
+The Agent retains lifecycle events in a SQLite outbox until the service acknowledges a contiguous device-level cursor. On reconnect it will retransmit events with sequence greater than the persisted acknowledgement cursor. Duplicate events are harmless; conflicting payloads for an existing sequence are rejected. Local batch reads are bounded; outbox compaction/retention policy remains a separate implementation task.
 
-Wall-clock ordering across devices is not required. Sequence order is authoritative within a task.
+Step-level events (step.started, step.completed, step.failed) and task.progress are defined as future event types; they are not yet persisted in this outbox. Wall-clock ordering across devices is not required. Sequence order is authoritative within a device.
 
 ## 9. Screenshot artifacts
 
