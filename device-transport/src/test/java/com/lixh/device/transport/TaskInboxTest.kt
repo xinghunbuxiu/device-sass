@@ -51,7 +51,7 @@ class TaskInboxTest {
     @Test
     fun recoversStartedTasksAsInterruptedInsteadOfReplaying() {
         inbox.receive(offer)
-        inbox.accept("task-001")
+        inbox.accept(offer)
         inbox.markStarted("task-001")
         val recovered = inbox.recoverInterruptedTasks()
         assertEquals(1, recovered.size)
