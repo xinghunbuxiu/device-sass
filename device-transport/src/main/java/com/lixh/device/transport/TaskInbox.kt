@@ -92,7 +92,7 @@ class TaskInbox(
             receivedAt = now,
             updatedAt = now
         )
-        val (stored, inserted) = store.insertIfAbsent(candidate, event(candidate, now))
+        val (stored, inserted) = store.insertIfAbsent(candidate, event(offer.taskId, InboxTaskStatus.RECEIVED, now))
         if (stored.payloadSha256 != offer.payloadSha256) {
             throw TaskIdPayloadConflictException(offer.taskId)
         }
@@ -145,7 +145,7 @@ class TaskInbox(
 
     fun recoverInterruptedTasks(): List<TaskInboxRecord> =
         store.recoverStarted(clock()) { record ->
-            event(record.copy(status = InboxTaskStatus.INTERRUPTED), clock())
+            event(record.taskId, InboxTaskStatus.INTERRUPTED, record.updatedAt)
         }
 
     private fun transition(
@@ -155,13 +155,20 @@ class TaskInbox(
         updatedAt: Instant = clock(),
         resultCode: String? = null
     ): TaskInboxRecord {
-        val eventRecord = TaskInboxRecord(taskId, "", "", next, updatedAt, updatedAt)
-        return store.transition(taskId, expected, next, updatedAt, event(eventRecord, updatedAt, resultCode))
+        return store.transition(
+            taskId, expected, next, updatedAt,
+            event(taskId, next, updatedAt, resultCode)
+        )
             ?: throw TaskInboxStateException(taskId, expected, next)
     }
 
-    private fun event(record: TaskInboxRecord, at: Instant, resultCode: String? = null): TaskOutboxEvent {
-        val type = when (record.status) {
+    private fun event(
+        taskId: String,
+        status: InboxTaskStatus,
+        at: Instant,
+        resultCode: String? = null
+    ): TaskOutboxEvent {
+        val type = when (status) {
             InboxTaskStatus.RECEIVED -> "task.received"
             InboxTaskStatus.ACCEPTED -> "task.accepted"
             InboxTaskStatus.STARTED -> "task.started"
@@ -170,17 +177,17 @@ class TaskInbox(
             InboxTaskStatus.INTERRUPTED, InboxTaskStatus.FAILED, InboxTaskStatus.EXPIRED -> "task.failed"
         }
         val payload = JsonObject().apply {
-            addProperty("taskId", record.taskId)
-            addProperty("status", record.status.name)
+            addProperty("taskId", taskId)
+            addProperty("status", status.name)
             addProperty("occurredAt", at.toString())
-            val stableResultCode = resultCode ?: when (record.status) {
+            val stableResultCode = resultCode ?: when (status) {
                 InboxTaskStatus.INTERRUPTED -> "process_interrupted"
                 InboxTaskStatus.EXPIRED -> "task_expired"
                 else -> null
             }
             if (stableResultCode != null) addProperty("resultCode", stableResultCode)
         }
-        return TaskOutboxEvent(eventId(), record.taskId, type, payload.toString(), at)
+        return TaskOutboxEvent(eventId(), taskId, type, payload.toString(), at)
     }
 
     companion object {
