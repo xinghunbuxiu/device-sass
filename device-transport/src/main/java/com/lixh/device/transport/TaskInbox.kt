@@ -120,9 +120,16 @@ class TaskInbox(
     fun markStarted(taskId: String) =
         transition(taskId, InboxTaskStatus.ACCEPTED, InboxTaskStatus.STARTED)
 
-    fun markTerminal(taskId: String, terminal: InboxTaskStatus): TaskInboxRecord {
+    fun markTerminal(
+        taskId: String,
+        terminal: InboxTaskStatus,
+        resultCode: String? = null
+    ): TaskInboxRecord {
         require(terminal.isTerminal) { "A terminal inbox status is required." }
-        return transition(taskId, InboxTaskStatus.STARTED, terminal)
+        require(resultCode == null || (resultCode.isNotBlank() && resultCode.length <= 64)) {
+            "Terminal result code is invalid."
+        }
+        return transition(taskId, InboxTaskStatus.STARTED, terminal, resultCode = resultCode)
     }
 
     fun get(taskId: String): TaskInboxRecord? = store.get(taskId)
@@ -145,14 +152,15 @@ class TaskInbox(
         taskId: String,
         expected: InboxTaskStatus,
         next: InboxTaskStatus,
-        updatedAt: Instant = clock()
+        updatedAt: Instant = clock(),
+        resultCode: String? = null
     ): TaskInboxRecord {
         val eventRecord = TaskInboxRecord(taskId, "", "", next, updatedAt, updatedAt)
-        return store.transition(taskId, expected, next, updatedAt, event(eventRecord, updatedAt))
+        return store.transition(taskId, expected, next, updatedAt, event(eventRecord, updatedAt, resultCode))
             ?: throw TaskInboxStateException(taskId, expected, next)
     }
 
-    private fun event(record: TaskInboxRecord, at: Instant): TaskOutboxEvent {
+    private fun event(record: TaskInboxRecord, at: Instant, resultCode: String? = null): TaskOutboxEvent {
         val type = when (record.status) {
             InboxTaskStatus.RECEIVED -> "task.received"
             InboxTaskStatus.ACCEPTED -> "task.accepted"
@@ -165,8 +173,12 @@ class TaskInbox(
             addProperty("taskId", record.taskId)
             addProperty("status", record.status.name)
             addProperty("occurredAt", at.toString())
-            if (record.status == InboxTaskStatus.INTERRUPTED) addProperty("resultCode", "process_interrupted")
-            if (record.status == InboxTaskStatus.EXPIRED) addProperty("resultCode", "task_expired")
+            val stableResultCode = resultCode ?: when (record.status) {
+                InboxTaskStatus.INTERRUPTED -> "process_interrupted"
+                InboxTaskStatus.EXPIRED -> "task_expired"
+                else -> null
+            }
+            if (stableResultCode != null) addProperty("resultCode", stableResultCode)
         }
         return TaskOutboxEvent(eventId(), record.taskId, type, payload.toString(), at)
     }
