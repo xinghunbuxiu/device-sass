@@ -11,11 +11,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.Signature
 
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class DeviceIdentityStoreTest {
     private lateinit var context: Context
     private lateinit var keys: FakeSigningKeyStore
