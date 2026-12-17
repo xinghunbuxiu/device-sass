@@ -44,7 +44,7 @@ class DeviceIdentityStoreTest {
 
         assertNotNull(reloaded)
         assertEquals(created, reloaded)
-        assertEquals("ES256", created.algorithm)
+        assertEquals("ECDSA_P256_SHA256_DER", created.algorithm)
         assertEquals(1, keys.createCalls)
 
         val challenge = "lixh-enrollment-challenge".toByteArray()
