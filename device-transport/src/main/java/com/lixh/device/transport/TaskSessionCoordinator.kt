@@ -81,7 +81,7 @@ class TaskSessionCoordinator(
         }
 
         val accepted = if (stored.status == InboxTaskStatus.RECEIVED) {
-            inbox.accept(taskId, offer.expiresAt).also(::notifyObserver)
+            inbox.accept(offer).also(::notifyObserver)
         } else {
             stored
         }
