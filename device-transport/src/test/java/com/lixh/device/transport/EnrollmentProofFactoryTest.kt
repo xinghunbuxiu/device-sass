@@ -34,7 +34,7 @@ class EnrollmentProofFactoryTest {
             clock = { now }
         )
 
-        val proof = factory.create(challenge, identity)
+        val proof = factory.create(challenge, identity, userConfirmedOrganization = true)
 
         assertEquals(challenge.challengeId, proof.challengeId)
         assertEquals(identity.deviceId, proof.deviceId)
@@ -52,12 +52,25 @@ class EnrollmentProofFactoryTest {
     }
 
     @Test
+    fun requiresExplicitUserConfirmationBeforeSigning() {
+        var signCalls = 0
+        val factory = EnrollmentProofFactory({ signCalls++; byteArrayOf(1) }) { now }
+
+        val error = assertThrows(EnrollmentChallengeException::class.java) {
+            factory.create(challenge, identity, userConfirmedOrganization = false)
+        }
+
+        assertEquals("user_confirmation_required", error.code)
+        assertEquals(0, signCalls)
+    }
+
+    @Test
     fun rejectsChallengeForAnotherDeviceBeforeSigning() {
         var signCalls = 0
         val factory = EnrollmentProofFactory({ signCalls++; byteArrayOf(1) }) { now }
 
         val error = assertThrows(EnrollmentChallengeException::class.java) {
-            factory.create(challenge.copy(deviceId = "other-device"), identity)
+            factory.create(challenge.copy(deviceId = "other-device"), identity, userConfirmedOrganization = true)
         }
 
         assertEquals("device_mismatch", error.code)
@@ -69,12 +82,12 @@ class EnrollmentProofFactoryTest {
         val factory = EnrollmentProofFactory({ byteArrayOf(1) }) { now }
 
         val expired = assertThrows(EnrollmentChallengeException::class.java) {
-            factory.create(challenge.copy(expiresAt = now), identity)
+            factory.create(challenge.copy(expiresAt = now), identity, userConfirmedOrganization = true)
         }
         assertEquals("challenge_expired", expired.code)
 
         val tooLong = assertThrows(EnrollmentChallengeException::class.java) {
-            factory.create(challenge.copy(expiresAt = now.plusSeconds(301)), identity)
+            factory.create(challenge.copy(expiresAt = now.plusSeconds(301)), identity, userConfirmedOrganization = true)
         }
         assertEquals("challenge_lifetime_exceeded", tooLong.code)
     }
@@ -84,7 +97,7 @@ class EnrollmentProofFactoryTest {
         val factory = EnrollmentProofFactory({ byteArrayOf(1) }) { now }
 
         val error = assertThrows(EnrollmentChallengeException::class.java) {
-            factory.create(challenge.copy(nonceBase64Url = "short"), identity)
+            factory.create(challenge.copy(nonceBase64Url = "short"), identity, userConfirmedOrganization = true)
         }
 
         assertEquals("invalid_challenge_nonce", error.code)
@@ -95,7 +108,7 @@ class EnrollmentProofFactoryTest {
         val factory = EnrollmentProofFactory({ throw IllegalStateException("private detail") }) { now }
 
         val error = assertThrows(EnrollmentChallengeException::class.java) {
-            factory.create(challenge, identity)
+            factory.create(challenge, identity, userConfirmedOrganization = true)
         }
 
         assertEquals("device_proof_failed", error.code)
