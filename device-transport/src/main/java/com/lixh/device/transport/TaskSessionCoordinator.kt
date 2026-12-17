@@ -141,7 +141,12 @@ class TaskSessionCoordinator(
                     else -> InboxTaskStatus.FAILED
                 }
                 try {
-                    notifyObserver(inbox.markTerminal(taskId, terminal))
+                    val resultCode = when {
+                        error != null -> "task_session_exception"
+                        result == null -> "task_session_missing_result"
+                        else -> result.resultCode
+                    }
+                    notifyObserver(inbox.markTerminal(taskId, terminal, resultCode))
                 } catch (_: Exception) {
                     // STARTED remains durable and will recover as INTERRUPTED.
                     // Never replay execution because terminal persistence failed.
