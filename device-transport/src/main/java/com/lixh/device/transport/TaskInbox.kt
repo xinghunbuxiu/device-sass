@@ -1,17 +1,11 @@
 package com.lixh.device.transport
 
+import com.google.gson.JsonObject
 import java.time.Instant
+import java.util.UUID
 
 enum class InboxTaskStatus {
-    RECEIVED,
-    ACCEPTED,
-    STARTED,
-    INTERRUPTED,
-    SUCCEEDED,
-    FAILED,
-    CANCELLED,
-    EXPIRED;
-
+    RECEIVED, ACCEPTED, STARTED, INTERRUPTED, SUCCEEDED, FAILED, CANCELLED, EXPIRED;
     val isTerminal: Boolean
         get() = this in setOf(SUCCEEDED, FAILED, CANCELLED, EXPIRED)
 }
@@ -25,6 +19,30 @@ data class TaskInboxRecord(
     val updatedAt: Instant
 )
 
+data class TaskOutboxEvent(
+    val eventId: String,
+    val taskId: String,
+    val type: String,
+    val payloadJson: String,
+    val createdAt: Instant
+) {
+    init {
+        require(eventId.isNotBlank() && eventId.length <= 128)
+        require(taskId.isNotBlank() && taskId.length <= 128)
+        require(type in EVENT_TYPES)
+        require(payloadJson.isNotBlank() && payloadJson.length <= 16_384)
+    }
+
+    companion object {
+        val EVENT_TYPES = setOf(
+            "task.received", "task.accepted", "task.started",
+            "task.completed", "task.failed", "task.cancelled"
+        )
+    }
+}
+
+data class TaskOutboxRecord(val sequence: Long, val event: TaskOutboxEvent)
+
 sealed interface InboxReceiveResult {
     data class Stored(val record: TaskInboxRecord) : InboxReceiveResult
     data class Duplicate(val record: TaskInboxRecord) : InboxReceiveResult
@@ -37,24 +55,29 @@ class TaskInboxStateException(taskId: String, from: InboxTaskStatus, to: InboxTa
     IllegalStateException("Task '$taskId' cannot transition from $from to $to.")
 
 interface TaskInboxStore {
-    fun insertIfAbsent(record: TaskInboxRecord): Pair<TaskInboxRecord, Boolean>
+    fun insertIfAbsent(record: TaskInboxRecord, event: TaskOutboxEvent): Pair<TaskInboxRecord, Boolean>
     fun get(taskId: String): TaskInboxRecord?
     fun transition(
         taskId: String,
         expected: InboxTaskStatus,
         next: InboxTaskStatus,
-        updatedAt: Instant
+        updatedAt: Instant,
+        event: TaskOutboxEvent
     ): TaskInboxRecord?
-    fun recoverStarted(updatedAt: Instant): List<TaskInboxRecord>
+    fun recoverStarted(
+        updatedAt: Instant,
+        eventFactory: (TaskInboxRecord) -> TaskOutboxEvent
+    ): List<TaskInboxRecord>
+    fun pendingEvents(limit: Int): List<TaskOutboxRecord>
+    fun acknowledgedSequence(): Long
+    fun acknowledgeThrough(sequence: Long): Long
 }
 
-/**
- * Durable inbox policy. Store operations must be transactional and enforce taskId uniqueness.
- * A duplicate offer never creates a second execution record.
- */
+/** Durable inbox policy. State transitions and outbox events must be atomic in the store. */
 class TaskInbox(
     private val store: TaskInboxStore,
-    private val clock: () -> Instant = Instant::now
+    private val clock: () -> Instant = Instant::now,
+    private val eventId: () -> String = { UUID.randomUUID().toString() }
 ) {
     fun receive(offer: ValidatedTaskOffer): InboxReceiveResult {
         val now = clock()
@@ -69,7 +92,7 @@ class TaskInbox(
             receivedAt = now,
             updatedAt = now
         )
-        val (stored, inserted) = store.insertIfAbsent(candidate)
+        val (stored, inserted) = store.insertIfAbsent(candidate, event(candidate, now))
         if (stored.payloadSha256 != offer.payloadSha256) {
             throw TaskIdPayloadConflictException(offer.taskId)
         }
@@ -78,29 +101,23 @@ class TaskInbox(
 
     fun accept(offer: ValidatedTaskOffer): TaskInboxRecord {
         val stored = store.get(offer.taskId)
-            ?: throw TaskInboxStateException(
-                offer.taskId, InboxTaskStatus.RECEIVED, InboxTaskStatus.ACCEPTED
-            )
-        if (stored.payloadSha256 != offer.payloadSha256) {
-            throw TaskIdPayloadConflictException(offer.taskId)
-        }
-        return if (!offer.expiresAt.isAfter(clock())) {
-            transition(offer.taskId, InboxTaskStatus.RECEIVED, InboxTaskStatus.EXPIRED)
-        } else {
-            transition(offer.taskId, InboxTaskStatus.RECEIVED, InboxTaskStatus.ACCEPTED)
-        }
+            ?: throw TaskInboxStateException(offer.taskId, InboxTaskStatus.RECEIVED, InboxTaskStatus.ACCEPTED)
+        if (stored.payloadSha256 != offer.payloadSha256) throw TaskIdPayloadConflictException(offer.taskId)
+        val now = clock()
+        val next = if (offer.expiresAt.isAfter(now)) InboxTaskStatus.ACCEPTED else InboxTaskStatus.EXPIRED
+        return transition(offer.taskId, InboxTaskStatus.RECEIVED, next, now)
     }
 
-    fun markReceivedFailure(taskId: String): TaskInboxRecord =
+    fun markReceivedFailure(taskId: String) =
         transition(taskId, InboxTaskStatus.RECEIVED, InboxTaskStatus.FAILED)
 
-    fun markAcceptedFailure(taskId: String): TaskInboxRecord =
+    fun markAcceptedFailure(taskId: String) =
         transition(taskId, InboxTaskStatus.ACCEPTED, InboxTaskStatus.FAILED)
 
-    fun markAcceptedExpired(taskId: String): TaskInboxRecord =
+    fun markAcceptedExpired(taskId: String) =
         transition(taskId, InboxTaskStatus.ACCEPTED, InboxTaskStatus.EXPIRED)
 
-    fun markStarted(taskId: String): TaskInboxRecord =
+    fun markStarted(taskId: String) =
         transition(taskId, InboxTaskStatus.ACCEPTED, InboxTaskStatus.STARTED)
 
     fun markTerminal(taskId: String, terminal: InboxTaskStatus): TaskInboxRecord {
@@ -110,13 +127,52 @@ class TaskInbox(
 
     fun get(taskId: String): TaskInboxRecord? = store.get(taskId)
 
-    /** Must run once during Agent process startup, before dispatching newly received tasks. */
-    fun recoverInterruptedTasks(): List<TaskInboxRecord> = store.recoverStarted(clock())
+    fun pendingEvents(limit: Int = DEFAULT_OUTBOX_BATCH_SIZE): List<TaskOutboxRecord> {
+        require(limit in 1..MAX_OUTBOX_BATCH_SIZE)
+        return store.pendingEvents(limit)
+    }
+
+    fun acknowledgedSequence(): Long = store.acknowledgedSequence()
+
+    fun acknowledgeEventsThrough(sequence: Long): Long = store.acknowledgeThrough(sequence)
+
+    fun recoverInterruptedTasks(): List<TaskInboxRecord> =
+        store.recoverStarted(clock()) { record ->
+            event(record.copy(status = InboxTaskStatus.INTERRUPTED), clock())
+        }
 
     private fun transition(
         taskId: String,
         expected: InboxTaskStatus,
-        next: InboxTaskStatus
-    ): TaskInboxRecord = store.transition(taskId, expected, next, clock())
-        ?: throw TaskInboxStateException(taskId, expected, next)
+        next: InboxTaskStatus,
+        updatedAt: Instant = clock()
+    ): TaskInboxRecord {
+        val eventRecord = TaskInboxRecord(taskId, "", "", next, updatedAt, updatedAt)
+        return store.transition(taskId, expected, next, updatedAt, event(eventRecord, updatedAt))
+            ?: throw TaskInboxStateException(taskId, expected, next)
+    }
+
+    private fun event(record: TaskInboxRecord, at: Instant): TaskOutboxEvent {
+        val type = when (record.status) {
+            InboxTaskStatus.RECEIVED -> "task.received"
+            InboxTaskStatus.ACCEPTED -> "task.accepted"
+            InboxTaskStatus.STARTED -> "task.started"
+            InboxTaskStatus.SUCCEEDED -> "task.completed"
+            InboxTaskStatus.CANCELLED -> "task.cancelled"
+            InboxTaskStatus.INTERRUPTED, InboxTaskStatus.FAILED, InboxTaskStatus.EXPIRED -> "task.failed"
+        }
+        val payload = JsonObject().apply {
+            addProperty("taskId", record.taskId)
+            addProperty("status", record.status.name)
+            addProperty("occurredAt", at.toString())
+            if (record.status == InboxTaskStatus.INTERRUPTED) addProperty("resultCode", "process_interrupted")
+            if (record.status == InboxTaskStatus.EXPIRED) addProperty("resultCode", "task_expired")
+        }
+        return TaskOutboxEvent(eventId(), record.taskId, type, payload.toString(), at)
+    }
+
+    companion object {
+        const val DEFAULT_OUTBOX_BATCH_SIZE = 100
+        const val MAX_OUTBOX_BATCH_SIZE = 500
+    }
 }
