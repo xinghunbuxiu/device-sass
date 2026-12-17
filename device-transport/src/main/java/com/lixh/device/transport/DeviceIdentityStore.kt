@@ -19,7 +19,7 @@ data class DeviceIdentity(
     val algorithm: String = SIGNING_ALGORITHM
 ) {
     companion object {
-        const val SIGNING_ALGORITHM = "ES256"
+        const val SIGNING_ALGORITHM = "ECDSA_P256_SHA256_DER"
     }
 }
 
