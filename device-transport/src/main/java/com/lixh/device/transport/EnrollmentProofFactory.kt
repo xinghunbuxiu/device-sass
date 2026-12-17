@@ -35,7 +35,17 @@ class EnrollmentProofFactory(
     private val sign: (ByteArray) -> ByteArray,
     private val clock: () -> Instant = Instant::now
 ) {
-    fun create(challenge: EnrollmentChallenge, identity: DeviceIdentity): EnrollmentProof {
+    fun create(
+        challenge: EnrollmentChallenge,
+        identity: DeviceIdentity,
+        userConfirmedOrganization: Boolean
+    ): EnrollmentProof {
+        if (!userConfirmedOrganization) {
+            throw EnrollmentChallengeException(
+                "user_confirmation_required",
+                "Local user confirmation is required before signing an enrollment challenge."
+            )
+        }
         val now = clock()
         validate(challenge, identity, now)
         val canonicalPayload = canonicalChallengePayload(challenge)
