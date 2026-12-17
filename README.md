@@ -101,7 +101,7 @@ Implemented:
 - Local TaskSession with single-use execution, cooperative cancellation, terminal result mapping, and deterministic adapter cleanup.
 - App-level local capture task entry point with step-event feedback and cancellation.
 - Explicit local pending device identity creation: random opaque device ID, P-256 signing key through Android Keystore, public-key export, bounded challenge signing, fail-closed key-loss handling, and explicit local reset. Unit tests verify identity lifecycle and signature behavior with a test key provider; real Android Keystore behavior still requires physical-device validation.
-- CI build, module unit tests, and debug APK artifact upload. Android CI run #173 (commit `9eb6cc1`) passed. The device-transport module tests SQLite inbox/outbox persistence, atomic state-plus-event rollback, monotonic acknowledgement cursors, expiry boundaries, duplicate suppression, and TaskSessionCoordinator lifecycle behavior.
+- CI build, module unit tests, and debug APK artifact upload. Android CI run #182 (commit `a1b4faa`) passed, including device identity tests, SQLite inbox/outbox tests, coordinator lifecycle tests, and debug APK upload. The device-transport module tests SQLite inbox/outbox persistence, atomic state-plus-event rollback, monotonic acknowledgement cursors, expiry boundaries, duplicate suppression, and TaskSessionCoordinator lifecycle behavior.
 
 Not implemented yet:
 - PWA script editor and live remote task transport; only the protocol envelope/codec exists in device-transport.
